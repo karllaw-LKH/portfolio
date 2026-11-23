@@ -37,9 +37,10 @@ function renderWorks(){
   for(const category of [{id:'All',label:t('all')},...categories]){const b=document.createElement('button');b.textContent=category.label;b.type='button';b.setAttribute('aria-pressed',category.id===active);b.onclick=()=>{active=category.id;renderWorks();};$('#filters').append(b);}
   $('#workGrid').replaceChildren();const selected=data.works.filter(w=>active==='All'||workCategories(w,categories).some(c=>c.id===active));$('#empty').hidden=selected.length>0;
   for(const w of selected){
-    const b=document.createElement('button');b.type='button';b.className='card work-card span-6';b.setAttribute('aria-label',t('view')+' '+w.title);b.setAttribute('aria-haspopup','dialog');
+    const b=document.createElement('article');b.className='card work-card span-6';
+    const open=document.createElement('button');open.type='button';open.className='work-open';open.setAttribute('aria-label',t('view')+' '+w.title);open.setAttribute('aria-haspopup','dialog');open.setAttribute('aria-controls','project');open.onclick=()=>showProject(w);
     const meta=document.createElement('div');meta.innerHTML=`<div class="work-head"><h3>${e(w.title)}</h3><span class="work-year">${e(w.year)}</span></div><p class="work-medium">${workCategories(w,categories).map(c=>e(c.label)).join(' · ')}</p>${w.demo?`<p class="demo-label">${e(t('demo'))}</p>`:''}`;
-    b.append(meta,art(w.image,w.title,'',true));if(w===selected[0])b.querySelector('img')?.setAttribute('sizes','(max-width:639px) calc(100vw - 48px), calc(100vw - 160px)');b.onclick=()=>showProject(w);$('#workGrid').append(b);
+    b.append(meta,art(w.image,w.title,'',true),open);if(w===selected[0])b.querySelector('img')?.setAttribute('sizes','(max-width:767px) calc(100vw - 48px), calc(100vw - 160px)');$('#workGrid').append(b);
   }
 }
 function setImage(id,path,alt){const img=$(id);const url=safeURL(path);img.hidden=!url;if(url){imageSource(img,url,true,['#heroBanner','#portrait','#closingPhoto'].includes(id));img.alt=alt;}}
