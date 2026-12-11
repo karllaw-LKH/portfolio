@@ -75,7 +75,7 @@ export function renderNavigationPanel(kind,reset=false){
   }
   const full=document.createElement('a');full.className='panel-section-link text-link';full.href='#'+(kind==='archive'?'archive':kind);full.innerHTML=`<span>${e(t('sectionLink'))}</span><span aria-hidden="true">↗</span>`;view.append(full);
 }
-function setImage(id,path,alt){const img=$(id);const url=safeURL(path);img.hidden=!url;if(url){imageSource(img,url,true,['#heroBanner','#portrait','#closingPhoto','#practicePhoto'].includes(id));if(id==='#heroBanner')img.sizes='(max-width:767px) 150vh, 100vw';img.alt=alt;}}
+function setImage(id,path,alt){const img=$(id);const url=safeURL(path);img.hidden=!url;if(url){imageSource(img,url,id!=='#practicePhoto',['#heroBanner','#portrait','#closingPhoto'].includes(id));if(id==='#heroBanner')img.sizes='(max-width:767px) 150vh, 100vw';img.alt=alt;}}
 function render(){
   const openGroups=new Set([...document.querySelectorAll('.archive-group[open]')].map(g=>g.dataset.group));
   data=localize(original,lang);document.documentElement.lang=lang==='zh'?'zh-Hant':'en';
@@ -95,8 +95,7 @@ function render(){
   $('#workCount').textContent=String(data.works.length).padStart(2,'0');renderWorks();
   $('#archiveRows').innerHTML=data.archive.map(g=>`<details class="archive-group" data-group="${e(g.id)}"${openGroups.has(g.id)||(!openGroups.size&&g.id==='education')?' open':''}><summary>${e(g.title)}</summary><div class="archive-items">${g.items.map(x=>`<div class="archive-item"><span class="year">${e(x.year)}</span><p>${safeURL(x.url)?`<a href="${e(safeURL(x.url))}" target="_blank" rel="noopener">${e(x.title)}</a>`:e(x.title)}<small>${e(x.detail)}</small></p></div>`).join('')}</div></details>`).join('');
   const researchWork=data.works.find(w=>w.id==='vanishing-route')||data.works[0];
-  if(researchWork)setImage('#practicePhoto',researchWork.gallery?.[0]||researchWork.image,researchWork.title);
-  for(const [id,workId,index] of [['#mosaicPhotoB','floating-fish',2],['#mosaicPhotoC','bamboo-echo-chamber',2],['#mosaicPhotoD','folds-of-time',1]]){const w=data.works.find(x=>x.id===workId)||data.works[0];setImage(id,w?.gallery?.[index]||w?.image||'',w?.title||p.name);}
+  if(researchWork)setImage('#practicePhoto',researchWork.image,researchWork.title);
   setImage('#closingPhoto',images.footer,images.footerAlt);
   $('.closing-photo').hidden=!safeURL(images.footer);
   $('#socials').innerHTML=(p.socials||[]).filter(x=>safeURL(x.url)).map(x=>`<a class="link" href="${e(safeURL(x.url))}" target="_blank" rel="noopener">${e(x.label)}</a>`).join('');$('#copyright').textContent='© '+new Date().getFullYear()+' '+p.name;

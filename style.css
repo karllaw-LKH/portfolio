@@ -77,3 +77,26 @@ html[lang=zh-Hant] .mosaic-research>#research{writing-mode:vertical-rl;height:24
 @media(min-width:768px) and (max-width:1100px){.editorial-mosaic{--mosaic-row:260px}}
 .mosaic-photo{transition:clip-path 1.1s var(--ease)}.mosaic-motion .mosaic-photo:not(.is-inview){clip-path:inset(12% 0 12% 0)}.mosaic-photo.is-inview{clip-path:inset(0)}
 @media(prefers-reduced-motion:reduce){.mosaic-photo{clip-path:inset(0)!important;transition:none}}
+
+/* Full-width practice spread: a two-thirds image and a one-third reading panel. */
+.practice-spread{display:grid;grid-template-columns:2fr 1fr;padding:0;min-height:880px;background:#f2f0e9}
+.practice-landscape{position:relative;min-width:0;min-height:880px;margin:0;overflow:hidden;background:var(--surface)}
+.practice-landscape img{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;object-fit:cover;object-position:center}
+.practice-paper{min-width:0;padding:64px 40px;display:flex;flex-direction:column;justify-content:center;gap:40px;background:#f2f0e9}
+.practice-paper>h2{font:13px/1.7 var(--sans);letter-spacing:.08em;color:var(--muted)}
+.practice-writing{display:flex;flex-direction:column;gap:32px;min-width:0}
+.practice-writing>#statement{font:32px/1.65 var(--serif);letter-spacing:.035em;overflow-wrap:anywhere}
+.practice-writing>#research{font:16px/2.1 var(--sans);white-space:pre-line;overflow-wrap:anywhere}
+.practice-links .text-link{margin-top:0;font-size:12px;min-width:180px}.practice-links .text-link+ .text-link{margin-top:16px}
+html[lang=zh-Hant] .practice-writing{flex-direction:row-reverse;justify-content:center;gap:24px}
+html[lang=zh-Hant] .practice-writing>#statement{writing-mode:vertical-rl;height:440px;font:28px/1.8 var(--serif);letter-spacing:.08em;flex-shrink:0}
+html[lang=zh-Hant] .practice-writing>#research{writing-mode:vertical-rl;height:440px;font:18px/2 var(--serif);letter-spacing:.06em;flex-shrink:0}
+@media(min-width:768px) and (max-width:1279px){.practice-paper{padding:48px 28px;gap:28px}html[lang=zh-Hant] .practice-writing{flex-direction:column;gap:24px}html[lang=zh-Hant] .practice-writing>#statement{writing-mode:horizontal-tb;height:auto;font-size:28px;flex-shrink:1}html[lang=zh-Hant] .practice-writing>#research{writing-mode:horizontal-tb;height:auto;font-size:16px;flex-shrink:1}.practice-writing>#statement{font-size:28px}}
+@media(max-width:767px){.practice-spread{display:block;min-height:0;padding:24px 24px 0;background:#fffefa}.practice-landscape{min-height:0;height:auto;aspect-ratio:4/3}.practice-paper{padding:40px 24px;gap:28px}.practice-writing,html[lang=zh-Hant] .practice-writing{flex-direction:column;gap:24px}.practice-writing>#statement,html[lang=zh-Hant] .practice-writing>#statement{writing-mode:horizontal-tb;height:auto;font-size:28px;flex-shrink:1}.practice-writing>#research,html[lang=zh-Hant] .practice-writing>#research{writing-mode:horizontal-tb;height:auto;font:16px/2.1 var(--sans);flex-shrink:1}}
+
+/* The moving feathered mask reveals the left side first, rather than fading the whole image. */
+.hero-image img{animation:none}
+.image-wipe{-webkit-mask-image:linear-gradient(90deg,#000 0%,#000 44%,transparent 56%,transparent 100%);mask-image:linear-gradient(90deg,#000 0%,#000 44%,transparent 56%,transparent 100%);-webkit-mask-size:240% 100%;mask-size:240% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:100% 0;mask-position:100% 0}
+.image-wipe.is-revealing{animation:horizontal-image-wipe 1.6s cubic-bezier(.22,.61,.36,1) both}
+@keyframes horizontal-image-wipe{from{-webkit-mask-position:100% 0;mask-position:100% 0}to{-webkit-mask-position:0% 0;mask-position:0% 0}}
+@media(prefers-reduced-motion:reduce){img.image-wipe{-webkit-mask-image:none!important;mask-image:none!important;animation:none!important}}
