@@ -50,7 +50,9 @@ GitHub Pages 是静态托管，后台由表单编辑器 + GitHub API 组成，�
 
 ## 視覺設計與維護
 
-視覺更新依照 [taste-skill](https://github.com/Leonxlnx/taste-skill) 的排版、邊界、色彩及微互動原則：首頁個人肖像、開放式作品圖網格、可展開履歷，以及單次的照片顯影效果。`assets/taste/` 只保留所需的原版元件，MIT授權保存在同一目錄。Host Grotesk字體本地託管於 `assets/fonts/`，OFL授權亦包含在內。網站沒有遠端字體或JavaScript依賴。
+2026-12-11 參考 CIELIA Kyoto 的影像敘事、格線與留白節奏重新設計：滿版作品首屏、襯線標題、創作理念圖文區、可篩選作品畫廊、肖像與履歷，以及展覽交流頁尾。參考站的程式、影片、品牌及圖片沒有複製；全部影像沿用藝術家作品集。`experience.js` 負責導覽變色、閱讀進度、輕微影像捲動及手機選單；沒有外部動畫套件，`prefers-reduced-motion` 會停用動畫。作品圖片容器獨立於按鈕，維持 Safari 手機版一致寬度。五個作品分類與中英文文字仍來自原有內容資料與後台。
+
+視覺維護參照 [taste-skill](https://github.com/Leonxlnx/taste-skill) 的版面、可讀性與微互動原則，並以藝術家指定的參考網站和作品內容決定實際構圖。原版元件與MIT授權保存在 `assets/taste/`。Host Grotesk字體本地託管於 `assets/fonts/`，OFL授權亦包含在內；標題使用系統襯線字體。網站沒有遠端字體或JavaScript依賴。
 
 作品及履歷資料仍以 `data/content.json` 為唯一編輯來源，後台操作方式不變。研究區圖片沿用現有作品詳情圖；首頁、履歷上方與頁尾的 Banner 則分別由後台設定，毋須另外維護第二份作品內容。首頁圖片採用 `assets/previews/` 的響應式WebP，詳情保留原圖；未有預覽的新上傳圖片會直接顯示原檔，不需要編譯或額外步驟。維護者如需為新圖片產生壓縮版本，可在安裝Pillow的Python環境執行 `python scripts/build-previews.py`，再提交產出的圖片及manifest。
 
