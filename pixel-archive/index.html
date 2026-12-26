@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#060a0c"><title>記憶被改寫了・辨認・重塑 | Karl Law</title><link rel="icon" href="../assets/favicon.svg"><link rel="stylesheet" href="game.css"><script defer src="loader.js"></script></head><body>
+<canvas id="world"></canvas>
+<section id="ui"><header><div><small>遵義　/　餘像</small><h1 id="scene"></h1></div><div id="oldProgress"><small id="score"></small><div id="meter"></div></div></header>
+<div id="joystick"><span></span></div><footer><nav><span><kbd>WASD</kbd> 行走</span><span>拖曳轉視角</span><span>滾輪縮放</span></nav>
+<nav><button id="readPoster"><kbd>B</kbd> 海報</button><button id="readForeword"><kbd>N</kbd> 前言</button><button id="motor"><kbd>T</kbd> 暫停高塔</button><button id="follow"><kbd>V</kbd> 跟隨</button><button id="open"><kbd>M</kbd> 展區</button><button id="hide"><kbd>H</kbd> 隱藏</button></nav></footer>
+<div id="questBar"></div><button id="tip"></button><div id="msg"></div></section>
+<section id="menu" hidden><article><small>AFTERIMAGE　 /　 ZUNYI</small><h1>展場索引</h1>
+<div id="list"></div>
+<div id="shortcuts"><button id="column"><kbd>K</kbd> 石柱與吊屏</button><button id="panel"><kbd>J</kbd> 半透作品</button><button id="inside"><kbd>0</kbd> 鐵皮內側</button></div>
+<details id="collection"><summary>作品圖錄</summary><div id="catalog"></div></details>
+<p id="help">走近作品便會打開介紹。沿金色箭頭前往長廊，也可從任務冊前往各展點。</p>
+<button id="close"><kbd>M</kbd> 返回</button>　<button id="choose"><kbd>P</kbd> 匯入角色</button>　<button id="original"><kbd>O</kbd> 原角色</button></article></section>
+<div hidden><img id="poster" alt="展覽海報，繁體中文版" src="art/poster.webp" draggable="false"><img id="foreword" alt="前言，繁體中文及英文版" src="art/foreword.webp" draggable="false" hidden></div>
+<dialog id="reader" aria-labelledby="guideTitle">
+ <div id="location"><small>遵義　/　餘像</small><strong id="place"></strong></div>
+ <div id="cover"></div>
+ <div id="boxShadow"><section id="talk">
+  <div class="stitch"></div>
+  <span class="pin tl"></span><span class="pin tr"></span><span class="pin bl"></span><span class="pin br"></span>
+  <header class="band"><span id="badge"></span><span id="caption"></span><span id="paired" hidden><button data-art="pillar">水泥石柱</button><button data-art="thermal">懸掛電視</button></span><span id="setNav" hidden><button id="prevSet" aria-label="上一件作品"></button><span id="setCount"></span><button id="nextSet" aria-label="下一件作品"></button></span><span class="rule"></span><span id="pageNo"></span><button id="readLog" title="任務冊 [Q]" aria-label="任務冊">任務冊</button><button aria-label="關閉對話框" id="dismiss"></button></header>
+  <div id="article">
+   <div id="visual">
+    <button class="photo" id="enlarge" title="放大原圖"><img id="hero" draggable="false" alt=""><span class="magnify"></span></button>
+    <div id="galleryControl"><button id="prev" aria-label="上一張"></button><span id="count"></span><button id="next" aria-label="下一張"></button></div>
+   </div>
+   <div id="copy" aria-live="polite" tabindex="0">
+    <div id="titleRow"><h2 id="guideTitle"></h2><span id="credit"></span></div>
+    <div id="materials"></div>
+    <div id="profile" hidden><button id="curator" class="photo" aria-label="放大策展人照片"><img id="headshot" alt="策展人羅嘉豪" draggable="false"><span class="magnify"></span></button><div><small>策展人</small><strong>羅嘉豪</strong><span>中國香港</span></div></div>
+    <div id="words"></div>
+   </div>
+  </div>
+  <footer class="actions">
+   <button id="leave"><kbd>Esc</kbd> 繼續參觀</button>
+   <button id="playTask" hidden></button><button id="mainAct"></button>
+  </footer>
+ </section></div>
+ <section id="photoView" hidden aria-label="檢視原圖">
+  <div id="tools"><strong id="pictureName"></strong><button id="previousBig" aria-label="上一張"></button><span id="bigNo"></span><button id="nextBig" aria-label="下一張"></button><button id="fit">原寸</button><button id="backImage"><kbd>Esc</kbd> 返回</button></div>
+  <div id="viewport" tabindex="0"><img id="large" alt="" draggable="false"></div>
+ </section>
+</dialog>
+<input type="file" accept="image/png" id="upload" hidden>
+<dialog id="mission" aria-labelledby="qTitle"></dialog><div id="start"><span>載入遵義展場 …</span><progress max="100"></progress></div>
+</body></html>
