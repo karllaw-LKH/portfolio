@@ -5,7 +5,7 @@ const L=(zh,en)=>EN?en:zh
 let fallback=false
 function archiveLinks(){
  const site='../?lang='+L('zh','en')+'#pixel-archive'
- return '<a href="'+site+'">← '+L('回到網站','Back to portfolio')+'</a><a lang="'+L('en','zh-Hant')+'" href="'+L('en.html','index.html')+'">'+L('English','中文')+'</a>'
+ return '<a href="'+site+'">← '+L('回到網站','Back to portfolio')+'</a><a lang="'+L('en','zh-Hant')+'" href="'+L('en.html?v=repair1','index.html?v=repair1')+'">'+L('English','中文')+'</a>'
 }
 function initStage(surface){
  if(!fallback){
@@ -36,7 +36,7 @@ async function boot(){
   await Promise.all([0,1].map(i=>points(i).then(()=>{progress.value=value+=(i?64:28)})))
  }catch(err){fallback=true;console.warn(err)}
  const script=document.createElement('script')
- script.src='game.js'
+ script.src='game.js?v=repair1'
  script.onerror=()=>{
   document.getElementById('start').innerHTML='<p>'+L('載入失敗，請檢查連線。','Check your connection and try again.')+'</p><button onclick="location.reload()">'+L('重試','Retry')+'</button>'+archiveLinks()
  }

@@ -1060,7 +1060,7 @@ function openTalk(id,i){
  document.body.classList.add('presenting')
  reader.showModal()
  selectRecord(id)
- window.trial?.arrive(id)
+
 }
 function selectRecord(id){
  currentId=id;record=works[id]||sourcePages[id]
@@ -1272,6 +1272,54 @@ if(fallback){
  notice.textContent=L('目前使用圖像導覽模式，可從任務冊完成遊戲。','Guided view is active. Play every stop from the journal.')
  notice.id='notice'
  document.body.append(notice)
+}
+
+;
+// A WebGL-free ending using the same harbour and the eight restored pixel works.
+function cityAlbum(root,find,canvas){
+ const scenes=['thermal','archive','resin','spring','iron','past','time','paper']
+ const overview=L('海港全景','Harbour')
+ const image=new Image(),ctx=canvas.getContext('2d')
+ canvas.width=1280
+ canvas.height=800
+ root.classList.add('ct-album')
+ find('hints').textContent=L('圖像導覽　·　按箭頭查看八段記憶','Guided view · Use the arrows to revisit all eight memories')
+ canvas.setAttribute('aria-label',L('記憶之城圖集','City of Memory album'))
+ let index=0
+ function paint(){
+  const id=scenes[index-1]
+  const name=id?works[id].title:overview
+  find('focus').textContent=name
+  ctx.fillStyle='#061325'
+  ctx.fillRect(0,0,1280,800)
+  ctx.imageSmoothingEnabled=!id
+  if(id)ctx.drawImage(stamp(id),64,0,1152,720)
+  else if(image.naturalWidth)ctx.drawImage(image,0,0,1280,720)
+  else scenes.forEach((item,i)=>ctx.drawImage(stamp(item),116+264*(i%4),174+180*Math.floor(i/4),256,160))
+  ctx.textBaseline='middle'
+  ctx.font='bold 26px Arial,sans-serif'
+  ctx.fillStyle='#ffdfa2'
+  ctx.fillText(L('辨認・重塑　／　記憶之城','Recognition & Reconstruction  /  City of Memory'),46,760,640)
+  ctx.fillStyle='#94ebd6'
+  ctx.textAlign='right'
+  ctx.fillText(name,1234,760,500)
+  ctx.textAlign='left'
+ }
+ function select(n){index=(n+9)%9;paint()}
+ find('prev').onclick=()=>select(index-1)
+ find('next').onclick=()=>select(index+1)
+ find('focus').onclick=()=>select(0)
+ find('snap').onclick=()=>{
+  const a=document.createElement('a')
+  a.download=L('記憶之城','City-of-Memory')+'-'+index+'.png'
+  a.href=canvas.toDataURL()
+  a.click()
+  find('msg').textContent=L('紀念照已製作　◆　PNG','Photo ready  ◆  PNG')
+ }
+ image.onload=paint
+ image.src='harbour.webp'
+ paint()
+ return ()=>{image.onload=null;root.remove()}
 }
 
 ;
@@ -1801,13 +1849,1062 @@ function stamp(id,altered=false){
 }
 
 ;
+// The individual benches own only their own subtree. No global input handlers.
+function mountRepair(host,id,done){
+ 'use strict'
+ const root = document.createElement('div')
+ root.id='rpScope'
+ host.replaceChildren(root)
+ let disposed=false, solved=false, timers=[]
+ const el=(parent,tag,cls,text)=>{
+  const n=document.createElement(tag)
+  n.className='rp-'+cls
+  if(text!=null)n.textContent=text
+  parent.append(n)
+  return n
+ }
+ function btn(parent,cls,text,action,title){
+  const b=el(parent,'button',cls,text)
+  b.type='button'
+  if(title){b.setAttribute('aria-label',title);b.title=title}
+  b.onclick=e=>{if(!solved&&!disposed)action(b,e)}
+  return b
+ }
+ function photo(parent,k,alt=''){
+  const img=el(parent,'img','art')
+  img.alt=alt
+  img.draggable=false
+  img.src=media[k]
+  return img
+ }
+ // Viewport expressed as a fraction of an original photograph, without losing
+ // the original aspect ratio. Reuse a single source string per photo.
+ function crop(parent,k,x,y,w,h){
+  const viewport=el(parent,'span','crop')
+  const img=photo(viewport,k)
+  Object.assign(img.style,{width:100/w+'%',left:-100*x/w+'%',top:-100*y/h+'%'})
+  function ratio(){viewport.style.aspectRatio=(img.naturalWidth*w)/(img.naturalHeight*h)}
+  if(img.naturalWidth)ratio()
+  else img.onload=ratio
+  return viewport
+ }
+ function timer(fn,ms){
+  const handle=setInterval(()=>{if(!disposed&&!solved)fn()},ms)
+  timers.push(handle)
+ }
+ function clear(){for(const h of timers)clearInterval(h);timers=[]}
+ function win(){
+  if(disposed||solved)return
+  solved=true
+  clear()
+  done()
+ }
+ const top=el(root,'div','lead')
+ const instruction=el(top,'div','instructions')
+ const count=el(top,'div','count')
+ const stage=el(root,'div','stage')
+ const bar=el(root,'div','bar')
+ const info=el(bar,'div','feedback')
+ info.setAttribute('role','status')
+ let getHint
+ btn(bar,'tool',L('提示',"Hint"),()=>message(getHint(),true))
+ btn(bar,'tool',L('重來',"Reset"),reset)
+ function prompt(title,goal,hints){
+  el(instruction,'strong','title',title)
+  el(instruction,'span','objective',goal)
+  getHint=typeof hints==='function'?hints:()=>hints
+ }
+ function meter(n,max,word=''){
+  count.textContent=(word?word+'  ':'')+n+' / '+max
+  count.setAttribute('aria-label',EN?n+' of '+max+' complete':word+L('，共 ',"of ")+max+L(' 項，已完成 '," complete ")+n+L(' 項'," "))
+ }
+ function message(s,amber=false){
+  info.classList.toggle('rp-amber',amber)
+  info.textContent=s
+ }
+ function reset(){
+  clear()
+  stage.replaceChildren()
+  stage.className='rp-stage rp-'+id
+  instruction.replaceChildren()
+  message('')
+  host.scrollTop=0
+  games[id]()
+ }
+ const games={
+  thermal(){
+   const hits=new Set(),warm=[3,6,12]
+   prompt(L('餘溫',"Residual Heat"),L('切換熱感視覺，點出花叢裡的三個人影。',"Switch on heat vision and find three figures among the flowers."),()=>{
+    const p=warm.find(n=>!hits.has(n))
+    return L('從上數第 ',"Row ")+(1+Math.floor(p/5))+L(' 排，從左數第 '," from the top, column ")+(1+p%5)+L(' 格。'," from the left.")
+   })
+   let active=false
+   const screen=el(stage,'div','scan')
+   photo(screen,20,L('劉博文作品中的花叢',"Flowers in Liu Bowen’s work"))
+   const grid=el(screen,'div','zones')
+   for(let i=0;i<15;i++){
+    const person=warm.includes(i)
+    const cell=btn(grid,'zone','',b=>{
+     if(!active){message(L('先按「開啟熱感」查看溫度。',"Turn on heat vision first."),true);return}
+     if(!person){message(L('這格只有花。找找有頭和雙腿的輪廓。',"Only flowers here. Look for a head and two legs."),true);return}
+     if(hits.has(i))return
+     b.classList.add('rp-marked')
+     hits.add(i)
+     meter(hits.size,3)
+     message(L('記下了一個人的體溫。',"One heat signature recorded."))
+     if(hits.size===3)win()
+    },L('掃描第 ',"Scan row ")+(Math.floor(i/5)+1)+L(' 排第 '," column ")+(i%5+1)+L(' 格'," "))
+    if(person){
+     const sprite=el(cell,'span','trace')
+     sprite.style.animationDelay=-(i%4)*.39+'s'
+    }
+   }
+   const control=btn(stage,'switch',L('開啟熱感',"Heat vision"),b=>{
+    active=!active
+    screen.classList.toggle('rp-heat',active)
+    b.textContent=active?L('返回灰階',"Greyscale"):L('開啟熱感',"Heat vision")
+    b.setAttribute('aria-pressed',String(active))
+    message(active?L('尋找橙紅色的像素人影。',"Look for orange figures."):L('灰階畫面裡，熱量隱去了。',"Heat is hidden in greyscale."))
+   })
+   control.setAttribute('aria-pressed','false')
+   meter(0,3)
+   message(L('灰階裡看不見溫度。',"Greyscale hides heat."))
+  },
+  archive(){
+   let round=0
+   // Air-conditioner grilles, a blue window lattice, and an open balcony.
+   const samples=[
+    [31,.03,.05,.30,.38,L('找有兩台冷氣機並排的陽臺。',"Look for two air conditioners side by side.")],
+    [33,.19,.23,.30,.41,L('找出擺滿花盆的那個陽臺。',"Find the balcony filled with potted plants.")],
+    [30,.26,.20,.28,.36,L('留意兩幢樓中間的縫隙。',"Look between the two buildings.")]
+   ]
+   prompt(L('城市的指紋',"City Fingerprints"),L('把每張局部底片歸回原來的街景。點選相符的照片。',"Match each detail to its street photograph."),()=>samples[round][5])
+   const pane=el(stage,'div','negative')
+   const choices=el(stage,'div','files')
+   function advance(){
+    pane.replaceChildren()
+    el(pane,'div','label',L('局部底片  0',"Detail  0")+(round+1))
+    crop(pane,...samples[round].slice(0,5))
+    meter(round,3)
+   }
+   advance()
+   ;[30,31,33].forEach((k,i)=>{
+    const b=btn(choices,'street','',button=>{
+     if(samples[round][0]!==k){message(L('窗格和陽臺對不上，再比一比。',"The windows and balconies don’t match. Try again."),true);return}
+     button.disabled=true
+     button.lastChild.textContent=L('已歸檔',"Filed")
+     round++
+     if(round===3){win();return}
+     advance()
+     message(L('找到原來的街道了。看看下一張。',"A match. Try the next detail."))
+    })
+    photo(b,k)
+    el(b,'span','label',L('街景  0',"Street  0")+(i+1))
+   })
+   message(L('留意窗花、花盆和冷氣機的位置。',"Compare the grilles, plants and air conditioners."))
+  },
+  resin(){
+   prompt(L('透光的痕跡',"Traces of Light"),L('點斜鏡轉向，讓同一道光穿過三枚白色印記，將它們染紅。',"Turn the mirrors so one beam passes through all three white marks."),L('從左下的光源沿光線走。第一道光要往上，再依次往右、往下和往右。',"From the lower left, direct the beam up, right, down, then right."))
+   const board=el(stage,'div','lens')
+   photo(board,42)
+   const mirrors=[[1,3,true],[1,0,true],[4,0,true],[4,2,false]]
+   const targets=[[1,2],[3,0],[6,2]]
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
+   svg.setAttribute('viewBox','0 0 700 400')
+   svg.setAttribute('aria-hidden','true')
+   board.append(svg)
+   const place=(item,x,y)=>Object.assign(item.style,{left:(x+.5)*100/7+'%',top:(y+.5)*25+'%'})
+   place(el(board,'span','source','▶'),0,3)
+   for(const t of targets){
+    t[2]=el(board,'span','dot')
+    place(t[2],t[0],t[1])
+   }
+   let turns=0
+   mirrors.forEach((m,i)=>{
+    m[3]=btn(board,'mirror','',()=>{
+     m[2]=!m[2]
+     turns++
+     cast()
+    },L('轉動第 ',"Turn mirror ")+(i+1)+L(' 面鏡'," "))
+    place(m[3],m[0],m[1])
+   })
+   function cast(){
+    let x=0,y=3,dx=1,dy=0,n=0,points='50,350',hits=0
+    for(const m of mirrors){
+     m[3].classList.toggle('rp-reverse',m[2])
+     m[3].classList.remove('rp-lit')
+    }
+    for(const t of targets)t[2].classList.remove('rp-lit')
+    while(n++<50){
+     x+=dx;y+=dy
+     points+=' '+(100*x+50)+','+(100*y+50)
+     if(x<0||y<0||x>=7||y>=4)break
+     const t=targets.find(a=>a[0]===x&&a[1]===y)
+     if(t&&!t[2].classList.contains('rp-lit')){hits++;t[2].classList.add('rp-lit')}
+     const m=mirrors.find(a=>a[0]===x&&a[1]===y)
+     if(m){
+      m[3].classList.add('rp-lit')
+      const s=m[2]?1:-1
+      ;[dx,dy]=[dy*s,dx*s]
+     }
+    }
+    svg.innerHTML='<polyline fill="none" stroke="#ff7c35" opacity=".38" stroke-width="18" points="'+points+'"/><polyline fill="none" stroke="#ffe08a" stroke-width="5" points="'+points+'"/>'
+    meter(hits,3)
+    message(turns?(EN?'Marks lit · '+hits+' / 3. Turn a mirror in the beam.':L('已照亮 ',"Lit ")+hits+L(' 枚印記。轉動光線經過的斜鏡。'," marks. Turn a mirror in the beam.")):L('光從左下角出發。亮邊標示光線經過的鏡。',"Light starts at the lower left. Look for mirrors with bright edges."))
+    if(hits===3)win()
+   }
+   cast()
+  },
+  spring(){
+   const art=[
+    [35,L('紙鶴',"Paper crane"),.57,.80,.14,.14,L('紅色簾幕之間，礁石上坐着一隻紙鶴。',"Look on the rock between the red curtains.")],
+    [37,L('喜鵲',"Magpie"),.33,.24,.23,.14,L('細看右邊藍天裡銜着綠枝的黑白身影。',"Find the black and white bird in the blue sky on the right.")],
+    [36,L('骨架',"Skeleton"),.55,.63,.16,.23,L('中間畫面下方有一副站立着的鳥骨。',"Look near the bottom of the middle print.")]
+   ]
+   const found=new Set()
+   const sequence=[1,2,0]
+   prompt(L('飛行留下了甚麼',"Traces of Flight"),L('依照下方線索，在三幅版畫上點出指定的物件。',"Follow the clues below to find an object in each print."),()=>art[sequence[found.size]][6])
+   const prints=el(stage,'div','prints')
+   function clue(){
+    meter(found.size,3)
+    message(L('尋找  ',"Find  ")+[L('銜來春天的喜鵲',"the magpie carrying a sprig of spring"),L('羽化後留下的骨架',"the skeleton left behind"),L('停在海上的紙鶴',"the paper crane at sea")][found.size])
+   }
+   for(const i of [0,2,1]){
+    const [k,name,x,y,rx,ry]=art[i]
+    const frame=el(prints,'div','print')
+    photo(frame,k)
+    const hit=(ok)=>{
+     if(ok&&sequence[found.size]===i){
+      found.add(i)
+      frame.classList.add('rp-collected')
+      const pin=el(frame,'span','pin',name)
+      Object.assign(pin.style,{top:100*y+'%',left:100*x+'%'})
+      if(found.size===3)win()
+      else clue()
+     }else{
+      message(L('找找「',"Look for “")+art[sequence[found.size]][1]+L('」在哪裡。點提示可看線索。',"”. Try Hint for a clue."),true)
+     }
+    }
+    // A coarse keyboard/touch grid and exact pointer coordinates are both
+    // accepted. Targets crossing cell boundaries remain easy to select.
+    const grid=el(frame,'div','sectors')
+    for(let p=0;p<9;p++)btn(grid,'sector','',(_,e)=>{
+     const rect=frame.getBoundingClientRect()
+     const u=e.detail?(e.clientX-rect.left)/rect.width:(p%3+.5)/3
+     const v=e.detail?(e.clientY-rect.top)/rect.height:(Math.floor(p/3)+.5)/3
+     hit(Math.abs(x-u)<=Math.max(rx,e.detail?0:.17)&&Math.abs(y-v)<=Math.max(ry,e.detail?0:.17))
+    },L('版畫 ',"Print ")+([0,2,1].indexOf(i)+1)+L(' 的第 '," row ")+(Math.floor(p/3)+1)+L(' 排第 '," column ")+(p%3+1)+L(' 格'," "))
+   }
+   clue()
+  },
+  iron(){
+   prompt(L('沒有門牌的信',"Unaddressed Letters"),L('沿小徑點選相鄰的亮格，拾回三封信，送到右下角的出口。',"Move to adjacent lit tiles. Collect three letters and reach the exit at the bottom right."),L('從左下角往上走，在上排中央沿小徑來回一次，再往右上。',"Go up the left edge. From the top centre, go down and back up before turning right."))
+   const board=el(stage,'div','lane')
+   photo(board,'outside')
+   const floor=el(board,'div','path')
+   const envelopes=new Set([0,4,12])
+   const cells=new Map()
+   let pos=10
+   const adjacent=n=>Math.abs(n%5-pos%5)+Math.abs(Math.floor(n/5)-Math.floor(pos/5))===1
+   function draw(){
+    for(const [n,b] of cells){
+     const parcel=envelopes.has(n)
+     const current=pos===n
+     b.disabled=!adjacent(n)
+     b.classList.toggle('rp-mail',parcel)
+     b.classList.toggle('rp-here',current)
+     b.classList.toggle('rp-exit',n===14)
+     b.setAttribute('aria-label',L('第 ',"Row ")+(Math.floor(n/5)+1)+L(' 排第 '," column ")+(n%5+1)+L(' 格'," ")+(current?L(' 你的位置'," You"):parcel?L(' 信件'," Letter"):n===14?L(' 出口'," Exit"):''))
+     b.textContent=current?'◆':n===14?L('出口',"Exit"):''
+     if(parcel)el(b,'span','letter')
+    }
+    meter(3-envelopes.size,3)
+   }
+   for(let n=0;n<15;n++){
+    if(n===6||n===8){el(floor,'div','wall');continue}
+    const cell=btn(floor,'step','',()=>{
+     if(!adjacent(n))return
+     if(n===14&&envelopes.size){
+      message(EN?'Letters still in the old city · '+envelopes.size:L('還有 ',"Remaining ")+envelopes.size+L(' 封信遺落在舊城裡。'," letters in the old city."),true);return
+     }
+     pos=n
+     if(envelopes.delete(n))message(L('拾回一封信。',"One letter found."))
+     if(!envelopes.size)message(L('三封信都在了，往右下角走。',"All three found. Head to the bottom right."))
+     draw()
+     if(n===14)win()
+    })
+    cell.dataset.cell=n
+    cells.set(n,cell)
+   }
+   draw()
+   message(L('◆ 是你的位置。找出藏在老街的信。',"◆ marks your position. Look for letters in the old streets."))
+  },
+  past(){
+   prompt(L('兩座香港',"Two Hong Kongs"),L('上排翻一幅手稿，下排翻一張影像，配對相近的城市風景。',"Pair a sketch from the top row with a similar scene below."),L('對照渡輪和港口、市場和商店、密集的樓房和城市。',"Pair ferry with pier, market with shops, and buildings with towers."))
+   // Pair by theme, not by presumed geographic identity.
+   const cards=[
+    [0,L('渡輪',"Ferry"),16,.337,.333,.105,.103],
+    [1,L('街市',"Market"),16,.576,.378,.102,.102],
+    [2,L('樓群',"Buildings"),16,.828,.673,.119,.115],
+    [2,L('高樓',"Towers"),13,.252,.244,.196,.198],
+    [0,L('碼頭',"Pier"),13,.539,.244,.196,.198],
+    [1,L('商舖',"Shops"),13,.016,.495,.196,.198]
+   ]
+   let open=[],pairs=0
+   const grid=el(stage,'div','deck')
+   function flip(card,visible){
+    card.classList.toggle('rp-flip',visible)
+    card.setAttribute('aria-pressed',String(visible))
+    card.setAttribute('aria-label',visible?card.dataset.label:card.firstChild.textContent)
+   }
+   for(const [index,[match,label,...area]] of cards.entries()){
+    const row=index<3?0:1
+    const b=btn(grid,'card','',card=>{
+     if(open.length===2){open.forEach(c=>flip(c,false));open=[]}
+     if(open[0]===card){flip(card,false);open=[];return}
+     if(open.length&&+open[0].dataset.row===row){
+      flip(open[0],false);open=[]
+     }
+     flip(card,true)
+     open.push(card)
+     if(open.length===1){message(row?L('翻一幅手稿來比對。',"Turn over a sketch."):L('翻一張影像來比對。',"Turn over a photo."));return}
+     if(open[0].dataset.pair!==open[1].dataset.pair){
+      message(L('這兩幅描繪不同的風景。點一張牌再試。',"Different scenes. Pick a card to try again."),true);return
+     }
+     for(const c of open)c.disabled=true
+     open=[]
+     meter(++pairs,3)
+     message(L('兩個時空裡，可以認出相似的地方。',"A familiar place across two moments in time."))
+     if(pairs===3)win()
+    })
+    b.dataset.pair=match
+    b.dataset.row=row
+    b.dataset.label=label
+    el(b,'span','back',(row?L('影像',"Photo"):L('手稿',"Sketch"))+'   0'+(index%3+1))
+    const face=el(b,'span','face')
+    crop(face,...area)
+    el(face,'span','caption',label)
+    flip(b,false)
+   }
+   meter(0,3)
+   message(L('記住翻過的畫面。',"Remember the cards you turn over."))
+  },
+  time(){
+   prompt(L('同一刻的城市',"A City in Sync"),L('分別暫停兩段影像，點箭頭微調至同一格。',"Pause each film, then use the arrows to match their frame numbers."),L('兩條時間軸都暫停後，可拉動滑桿或點左右箭頭，讓格數相同。',"Pause both films. Drag either slider until the frame numbers match."))
+   const f=FOOTAGE
+   const source=new Image()
+   source.src=f.src
+   const pair=el(stage,'div','pair')
+   const tracks=[]
+   const length=48
+   const still=matchMedia('(prefers-reduced-motion: reduce)').matches
+   count.textContent='01 × 02'
+   function check(){
+    if(tracks.some(t=>t.live)){message(L('影像可以分開暫停，也可以拖動時間軸。',"Pause each film separately or drag the sliders."));return}
+    const d=Math.abs(tracks[0].i-tracks[1].i)
+    if(!d){win();return}
+    message(EN?'Frame gap · '+d+'. Adjust either timeline.':L('相差 ',"Gap ")+d+L(' 格。調整其中一條時間軸。'," frames. Adjust either timeline."),true)
+   }
+   for(let i=0;i<2;i++){
+    const panel=el(pair,'div','reel')
+    const tag=el(panel,'div','reelTag')
+    el(tag,'span','speed',i?L('乙  × 0.5',"B  × 0.5"):L('甲  × 1',"A  × 1"))
+    const clock=el(tag,'span','frame')
+    const canvas=el(panel,'canvas','film')
+    canvas.width=f.w;canvas.height=f.h
+    const ctx=canvas.getContext('2d')
+    const seek=el(panel,'input','seek')
+    seek.type='range';seek.min=0;seek.max=length-1
+    seek.setAttribute('aria-label',(i?L('乙',"B"):L('甲',"A"))+L(' 時間軸'," timeline"))
+    const t={i:i?26:0,live:!still}
+    tracks.push(t)
+    const controls=el(panel,'div','transport')
+    const nudge=delta=>{t.live=false;t.i=(length+t.i+delta)%length;paint();check()}
+    btn(controls,'jog','◀',()=>nudge(-1),L('上一格',"Previous frame"))
+    const pause=btn(controls,'pause',L('暫停',"Pause"),()=>{t.live=!t.live;paint();check()})
+    btn(controls,'jog','▶',()=>nudge(1),L('下一格',"Next frame"))
+    seek.oninput=()=>{if(disposed||solved)return;t.i=+seek.value;nudge(0)}
+    function paint(){
+     const frame=t.i+80
+     if(source.naturalWidth)ctx.drawImage(source,frame%f.columns*f.w,Math.floor(frame/f.columns)*2*f.h,f.w,f.h,0,0,f.w,f.h)
+     clock.textContent=String(t.i+1).padStart(2,'0')+' / '+length
+     seek.value=t.i
+     pause.textContent=t.live?L('暫停',"Pause"):L('播放',"Play")
+    }
+    source.addEventListener('load',paint,{once:true})
+    timer(()=>{if(t.live){t.i=(t.i+1)%length;paint()}},(i?2000:1000)/f.fps)
+    paint()
+   }
+   check()
+  },
+  paper(){
+   let selected=null,moves=0
+   const tiles=[2,4,5,1,3,0]
+   prompt(L('縫合昨天',"Stitching Yesterday"),L('點選兩片互換位置，把六張碎片縫回同一幅童年拼貼。',"Swap two pieces at a time to restore the childhood collage."),()=>{
+    const bad=tiles.findIndex((v,i)=>v!==i)
+    return L('先交換第 ',"Swap pieces ")+(bad+1)+L(' 和第 '," and ")+(tiles.indexOf(bad)+1)+L(' 片。由左至右，先數上排。'," first. Count from the top left.")
+   })
+   const art=el(stage,'div','textile')
+   const grid=el(art,'div','quilt')
+   const original=photo(art,'deer',L('原來的拼貼',"Original collage"))
+   original.hidden=true
+   btn(stage,'switch',L('查看原圖',"Show original"),b=>{
+    original.hidden=!original.hidden
+    grid.hidden=!original.hidden
+    b.textContent=original.hidden?L('查看原圖',"Show original"):L('返回拼貼',"Back to collage")
+   })
+   function draw(){
+    const right=tiles.filter((v,i)=>v===i).length
+    meter(right,tiles.length)
+    Array.from(grid.children).forEach((b,i)=>{
+     const v=tiles[i]
+     b.replaceChildren()
+     b.setAttribute('aria-pressed',String(i===selected))
+     crop(b,'deer',(v%3)/3,Math.floor(v/3)/2,1/3,1/2)
+     el(b,'span','patchNo',i+1)
+    })
+    if(right===tiles.length)win()
+    else message(selected!==null?L('點另一片互換，或再點一次取消。',"Choose another piece to swap, or select again to cancel."):L('已縫合 ',"In place ")+right+L(' 片　／　交換 ',"  / Swaps ")+moves+L(' 次'," "))
+   }
+   tiles.forEach((v,i)=>btn(grid,'patch','',()=>{
+    if(selected===null)selected=i
+    else{
+     if(selected!==i){
+      ;[tiles[selected],tiles[i]]=[tiles[i],tiles[selected]]
+      moves++
+     }
+     selected=null
+    }
+    draw()
+   },L('碎片 ',"Piece ")+(i+1)))
+   draw()
+  }
+ }
+ reset()
+ return ()=>{disposed=true;clear();root.remove()}
+}
+
+;
+/* The last eight stations become a freely navigable harbour. Scenery is
+   generated locally, with the exhibition photos sampled onto the towers. */
+function mountCity(host){
+ const root=document.createElement('div')
+ root.className='ct-root'
+ root.innerHTML=EN?`
+   <canvas class="ct-view" tabindex="0" aria-label="City of Memory. Drag to turn, scroll to zoom or use WASD to move."></canvas>
+   <div class="ct-info"><div class="ct-kicker">08 / 08 ◆ All restored</div><b>City of Memory</b><div class="ct-line"></div></div>
+   <div class="ct-bar">
+     <div class="ct-tour">
+       <button aria-label="Previous view" class="ct-prev">◀</button>
+       <button class="ct-focus" title="Return to panorama">Harbour</button>
+       <button aria-label="Next view" class="ct-next">▶</button>
+     </div>
+     <div class="ct-hints"><span>WASD to move · Drag to turn · Scroll to zoom</span><span>Drag to turn · Pinch to zoom · Arrows to tour</span></div>
+     <button class="ct-snap"><svg width="20" height="16" viewBox="0 0 20 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M2 3h4V1h8v2h4v2h2v9h-2v2H2v-2H0V5h2zM6 7v5h2v2h4v-2h2V7h-2V5H8v2zM9 8h2v3H9zM16 5h2v2h-2z"/></svg>Save photo</button>
+   </div><div class="ct-msg" role="status"></div>`:`
+   <canvas class="ct-view" tabindex="0" aria-label="記憶之城，可拖曳轉向、滾輪縮放及 WASD 移動"></canvas>
+   <div class="ct-info"><div class="ct-kicker">08 / 08　◆　修復完成</div><b>記憶之城</b><div class="ct-line"></div></div>
+   <div class="ct-bar">
+     <div class="ct-tour">
+       <button aria-label="上一個觀景點" class="ct-prev">◀</button>
+       <button class="ct-focus" title="回到全景">海港全景</button>
+       <button aria-label="下一個觀景點" class="ct-next">▶</button>
+     </div>
+     <div class="ct-hints"><span>WASD 移動　／　拖曳轉向　／　滾輪縮放</span><span>拖曳轉向　·　雙指縮放　·　按箭頭遊覽</span></div>
+     <button class="ct-snap"><svg width="20" height="16" viewBox="0 0 20 16" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path fill-rule="evenodd" d="M2 3h4V1h8v2h4v2h2v9h-2v2H2v-2H0V5h2zM6 7v5h2v2h4v-2h2V7h-2V5H8v2zM9 8h2v3H9zM16 5h2v2h-2z"/></svg>下載紀念照</button>
+   </div><div class="ct-msg" role="status"></div>`
+ host.prepend(root)
+ const find=s=>root.querySelector('.ct-'+s),canvas=find('view'),notice=find('msg')
+ const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:true})
+ if(!gl)return cityAlbum(root,find,canvas)
+ const {sin,cos,PI,max,min,round,floor,hypot}=Math,tau=PI*2
+ const clamp=(x,l,h)=>min(h,max(l,x))
+ let seed=21120617
+ const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+ const choose=a=>a[floor(rand()*a.length)]
+ const tint=(hex,k=1)=>[hex>>16,(hex>>8)&255,hex&255].map(c=>min(255,c*k))
+ const palette=[0x94eaea,0xff7961,0x79bcff,0xffc750,0xf79fc0,0xe4dc90,0x81e9c2,0xffac6a]
+ for(const col of palette){const n=document.createElement('span');n.style.background='#'+col.toString(16);find('line').append(n)}
+ let live=true,frame,timer
+ const events=new AbortController(),on=(target,what,fn,opts={})=>target.addEventListener(what,fn,{...opts,signal:events.signal})
+ const assets=[],programs=[]
+ function program(vert,frag){
+  const obj=gl.createProgram()
+  for(const [type,src] of [[gl.VERTEX_SHADER,vert],[gl.FRAGMENT_SHADER,frag]]){
+   const s=gl.createShader(type)
+   gl.shaderSource(s,'#version 300 es\nprecision highp float;precision highp int;\n'+src)
+   gl.compileShader(s)
+   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s))
+   gl.attachShader(obj,s);gl.deleteShader(s)
+  }
+  gl.linkProgram(obj);if(!gl.getProgramParameter(obj,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(obj))
+  programs.push(obj)
+  const u={}
+  for(let i=0;i<gl.getProgramParameter(obj,gl.ACTIVE_UNIFORMS);i++){
+   const key=gl.getActiveUniform(obj,i).name
+   u[key]=gl.getUniformLocation(obj,key)
+  }
+  return {obj,u}
+ }
+ const full=`
+ out vec2 uv;
+ void main(){
+  uv=vec2(gl_VertexID==1?2.:0.,gl_VertexID==2?2.:0.);
+  gl_Position=vec4(uv*2.-1.,0.,1.);
+ }`
+ const uniforms=`
+ uniform mat3 camera;
+ uniform vec3 eye;
+ uniform vec2 resolution;
+ uniform float focal,t;`
+ const world=program(uniforms+`
+ layout(location=0) in vec3 xyz;
+ layout(location=1) in vec3 rgb;
+ layout(location=2) in float width;
+ layout(location=3) in float motion;
+ uniform float mirror;
+ out vec3 color;
+ out float bright;
+ void main(){
+  vec3 p=xyz;
+  vec3 col=rgb/255.;
+  if(motion==1.)p.x+=mod(19.+t*2.3,52.)-26.;
+  if(motion==2.){
+   float a=t*.24;
+   p.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xz;
+  }
+  if(motion==3.)p.y+=.25*sin(t*.83+p.x*2.);
+  if(motion==4.){
+   p.y=.4+mod(t*.28+p.y,16.);
+   p.x+=sin(t*.5+p.y)*.6;
+   col*=.74+.26*cos(p.y*2.2+t);
+  }
+  if(motion==5.)col*=.79+.21*sin(t*3.+p.x+p.z);
+  p.y*=mirror;
+  vec3 v=(p-eye)*camera;
+  float z=v.z;
+  gl_Position=vec4(v.xy*2.*focal/resolution,z*1.001-.32,z);
+  gl_PointSize=clamp(focal*width/max(z,.3),1.,90.);
+  bright=smoothstep(.5,1.,max(max(col.r,col.g),col.b));
+  float fog=1.-exp(-.022*max(0.,z-21.)-.012*max(length(xyz.xz)-20.,0.));
+  color=mix(col,vec3(.19,.205,.36),min(.96,fog)*(.99-.12*bright));
+ }`,`
+ in vec3 color;
+ in float bright;
+ uniform int mode;
+ out vec4 rgba;
+ void main(){
+  float a=1.;
+  if(mode!=0){
+   vec2 p=gl_PointCoord*2.-1.;
+   float rr=dot(p,p);
+   if(mode==1){
+    if(rr>1.06)discard;
+    a=1.-.22*rr;
+   }else a=exp(-rr*4.6);
+  }
+  rgba=vec4(color*a,1.);
+ }`)
+ const atmosphere=program(full,uniforms+`
+ in vec2 uv;
+ uniform sampler2D reflection;
+ out vec4 rgba;
+ float hash(vec2 q){
+   vec3 p=fract(vec3(q.xyx)*vec3(.1031,.1030,.0973));
+   p+=dot(p,p.yzx+33.33);
+   return fract((p.x+p.y)*p.z);
+ }
+ void main(){
+   vec3 ray=normalize(camera*vec3((uv-.5)*resolution/focal,1.));
+   vec3 col;
+   float noise=hash(floor(gl_FragCoord.xy));
+   float y=ray.y;
+   if(y>0.){
+     float sky=floor(19.*clamp(y*3.9,0.,1.))/19.;
+     col=mix(vec3(.49,.34,.48),vec3(.037,.063,.174),sqrt(sky));
+     vec2 st=vec2(atan(ray.x,ray.z),ray.y)*500.;
+     float spark=hash(floor(st));
+     col+=step(.9983,spark)*(.55+.45*sin(spark*84000.+t*1.4))*vec3(.75,.94,1.);
+     float moon=length(ray-normalize(vec3(.172,.091,-1.)));
+     col+=vec3(.73,.44,.24)*(.26*exp(-9.*moon)+.37*exp(-250.*moon*moon));
+     if(moon<.042)col=mix(vec3(1.,.72,.45),vec3(1.,1.,.88),smoothstep(.047,.133,y));
+     float cloud=hash(floor(st*vec2(.033,.31)+t*.035));
+     col+=vec3(.115,.075,.105)*step(.8,cloud)*(1.-smoothstep(.01,.14,y));
+   }else{
+     vec2 sea=eye.xz-ray.xz*eye.y/min(y,-.0005);
+     vec2 q=floor(sea*vec2(1.3,9.)+vec2(sin(t*1.2),t*.6));
+     float wave=hash(q);
+     float swell=sin(sea.y*6.3+t+wave*3.);
+     float rip=hash(floor(gl_FragCoord.xy*vec2(.05,.5))+floor(t*4.))-.5;
+     vec2 w=uv+vec2((wave-.5)*.015+.006*swell,.008*rip+.007*swell);
+     vec3 refl=texture(reflection,w).rgb;
+     col=mix(vec3(.015,.064,.118),vec3(.14,.20,.31),exp(y*5.2));
+     col+=refl*vec3(.51,.61,.67)*(.43+.57*wave);
+     col+=vec3(.12,.21,.29)*step(.956,wave)*(.65+.35*swell);
+   }
+   rgba=vec4(col+.016*(noise-.5),1.);
+ }`)
+ const post=program(full,`
+ in vec2 uv;
+ uniform sampler2D frame;
+ uniform vec2 resolution;
+ out vec4 rgba;
+ void main(){
+   vec3 col=texture(frame,uv).rgb;
+   vec3 halo=vec3(0.);
+   for(int i=0;i<8;i++){
+    float a=float(i)*.785398;
+    vec2 d=vec2(cos(a),sin(a))/resolution;
+    halo+=max(texture(frame,uv+2.*d).rgb-.44,0.);
+    halo+=max(texture(frame,uv+6.*d).rgb-.48,0.)*.62;
+   }
+   col+=halo*.063;
+   col*=1.05-.44*dot(uv-.5,uv-.5);
+   rgba=vec4(col,1.);
+ }`)
+ const faces=[],dust=[],glow=[]
+ function put(list,x,y,z,col,size=0,group=0){list.push(x,y,z,col[0],col[1],col[2],size,group)}
+ function pt(x,y,z,size,hex,k=1,m=0){put(dust,x,y,z,tint(hex,k),size,m)}
+ function light(x,y,z,size,hex,k=.5,m=0){put(glow,x,y,z,tint(hex,k),size,m)}
+ function quad(a,b,c,d,col,m=0){
+   for(const p of [a,b,c,a,c,d])put(faces,p[0],p[1],p[2],col,0,m)
+ }
+ function box(x,y,z,w,h,d,hex,m=0,k=1){
+  const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2,f=z+d/2,s=z-d/2
+  const A=[l,b,f],B=[r,b,f],C=[r,t,f],D=[l,t,f],E=[l,b,s],F=[r,b,s],G=[r,t,s],H=[l,t,s]
+  quad(A,B,C,D,tint(hex,k),m);quad(E,F,G,H,tint(hex,k*.72),m)
+  quad(E,A,D,H,tint(hex,k*.84),m);quad(B,F,G,C,tint(hex,k*.56),m)
+  quad(D,C,G,H,tint(hex,k*1.21),m)
+  if(b>.04)quad(A,B,F,E,tint(hex,k*.31),m)
+ }
+ function line(a,b,c,sz=.065,m=0,gap=.75){
+  const [x,y,z]=a,[dx,dy,dz]=[b[0]-x,b[1]-y,b[2]-z]
+  const n=Math.ceil(hypot(dx,dy,dz)/(sz*gap))
+  for(let i=0;i<=n;i++)pt(x+dx*i/n,y+dy*i/n,z+dz*i/n,sz,c,1,m)
+ }
+ function arc(x,y,z,r,c,start=0,len=tau,m=0,slope=0){
+   const n=Math.ceil(r*len*18)
+   for(let i=0;i<n;i++){
+     const a=start+len*i/n
+     pt(x+r*cos(a),y+slope*sin(a),z+r*sin(a),.09,c,.9,m)
+   }
+ }
+ function lamp(x,y,z,hex=0xffbd6a,sz=.15,m=0){
+  pt(x,y,z,sz,hex,1,m);light(x,y,z,sz*11,hex,.44,m)
+ }
+ // The outer district recedes in layers so even the far silhouettes have parallax.
+ const shades=[0x23334e,0x1b3050,0x1b4458,0x242f48,0x283357,0x212440,0x314455]
+ const lights=[0xffcd81,0x92ebe9,0xa3c4ff,0xffb388,0xff9488]
+ function building(x,z,w,h,d,far=false){
+  const shade=choose(shades),colour=choose(lights),spacing=far?.69:.54,top=h+.12
+  box(x,h/2,z,w,h,d,shade)
+  box(x,top-.1,z,w+.12,.18,d+.12,0x344a69)
+  if(rand()<.72)box(x-.15,h+.26,z,w*.53,.58,d*.67,0x223650)
+  if(rand()<.4){
+   box(x,h+.93,z,.075,1.78,.075,0x3c5071)
+   lamp(x,h+1.8,z,0xff8064,.1)
+  }
+  for(let face=0;face<4;face++){
+   if(far&&((face===0&&z>0)||(face===1&&x>0)||(face===2&&z<0)||(face===3&&x<0)))continue
+   const a=face*PI*.5,u=cos(a),v=sin(a),num=floor((face%2?d:w)/spacing),offset=(face%2?w:d)*.5+.025
+   for(let j=0;j<num;j++)for(let y=.76;y<h-.16;y+=spacing){
+    if(rand()<.46)continue
+    const slot=spacing*(j-(num-1)*.5),dx=x+u*slot+v*offset,dz=z-v*slot+u*offset
+    const val=rand(),col=val<.18?choose(lights):colour
+    if(far)pt(dx,y,dz,.26,col,.22+.43*val)
+    else {
+      const w=.27,b=.11,loc=(p,q)=>[dx+u*p,y+q,dz-v*p]
+      quad(loc(-w*.5,-b),loc(w*.5,-b),loc(w*.5,b),loc(-w*.5,b),tint(col,.18+.82*val))
+    }
+   }
+  }
+ }
+ for(let i=0;i<64;i++){
+  const a=i*tau/64,r=35+rand()*15
+  building(sin(a)*r,cos(a)*r,2.45+rand()*2,4+rand()*11,2.4+rand()*2,true)
+ }
+ for(let i=0;i<35;i++){
+  const a=i*tau/35,r=24+rand()*5
+  if(cos(a)>.26)continue
+  building(sin(a)*r,cos(a)*r,2.4+rand()*1.6,5.5+rand()*8,2.1+rand()*2,true)
+ }
+ function deck(x,z,w,d){
+  box(x,.285,z,w,.57,d,0x253749)
+  box(x,.32,z,w+.04,.065,d+.04,0x87c2b4)
+  box(x,.585,z,w+.16,.14,d+.16,0x405871)
+  for(let i=0;i<w*d*9;i++){
+   const X=x+(rand()-.5)*w,Z=z+(rand()-.5)*d
+   pt(X,.666,Z,.074,choose([0x597887,0x314663,0x344a5e]),rand()*.4+.8)
+  }
+  for(let i=0;i<w-1;i+=1.2)lamp(x-w*.5+.45+i,.44,z+d*.5+.08,0xffb96c,.094)
+ }
+ function tree(x,z,s,coral){
+  box(x,.65+s*.45,z,.125,s,.125,0x322938)
+  const color=coral?[0xff7e82,0xe99591,0x843963,0xd85078]:[0x2e8085,0x3aa290,0x75cea5,0x115668]
+  for(let b=0;b<4;b++){
+   const a=b*2,dx=sin(a)*.34*s,dz=cos(a)*.34*s,y=.64+(b===0?1.36:.81+rand()*.32)*s
+   line([x,.66+s*.56,z],[x+dx,y,z+dz],0x3e2d43,.089)
+   for(let i=0;i<125;i++){
+    const p=rand()*tau,v=rand()*2-1,r=.5*s*Math.sqrt(1-v*v)
+    pt(x+dx+r*sin(p),y+v*.31*s,z+dz+r*cos(p),.14,choose(color),.67+.25*v+rand()*.18)
+   }
+  }
+ }
+ // A lit pier, trees and glints on the paving around every projection.
+ const panels=[
+  // Title, source, centre X, Z, roof height, screen width, aspect, yaw
+  [L('歸檔',"Filing Away"),27,-8.68,3.5,8.05,5.22,1.5,.18],
+  [L('熱像檔案',"Thermal Image Archive"),20,-15.64,-1.8,10.7,5.46,1.78,.44],
+  [L('空間之間',"Between Spaces"),'inside',-10.6,-10.4,13.28,3.37,.666,.28],
+  [L('含春入故簷',"Spring Beneath Old Eaves"),37,-4.54,-6.36,10.94,3.04,.56,.28],
+  [L('過去即未來',"The Past Is the Future"),15,4.94,-6.86,9.4,4.76,1.5,-.08],
+  ['Time after time',17,11.2,-10.9,13.05,5.2,1.55,-.27],
+  [L('一紙昨日夢',"Yesterday’s Paper Dream"),'deer',8.3,3.8,7.46,4.84,1.333,-.18],
+  [L('生死為鄰 #2',"Life and Death, Side by Side #2"),42,15.67,-1.45,10.6,5.48,1.5,-.44]
+ ]
+ const placards=[]
+ for(const [i,[name,key,x,z,h,w,aspect,yaw]] of panels.entries()){
+   const color=palette[i],d=3.38,H=w/aspect,y=h-H*.5-.21
+   deck(x,z,w+1.14,d+2.24)
+   building(x,z,w-.39,h,d)
+   const U=cos(yaw),V=sin(yaw)
+   const X=x+.35*V,Z=z+d*.5+.2+.42*Math.abs(w*V),surface=(u,v,n=0)=>[X+U*u+V*n,y+v,Z-V*u+U*n]
+   placards.push({key,w,H,surface,yaw,name,X,y,Z})
+   for(let j=0;j<2;j++){
+     let l=w*.5+.13-j*.11,t=H*.5+.13-j*.11
+     quad(surface(-l,-t,j*.01),surface(l,-t,j*.01),surface(l,t,j*.01),surface(-l,t,j*.01),tint(j?0x162438:color,j?1:.78))
+   }
+   for(const s of [-1,1]){
+     line(surface(-w*.5,H*.5*s,.02),surface(w*.5,H*.5*s,.02),color,.073)
+     box(x+s*(w*.5-.25),h*.5,z+d*.5+.046,.088,h,.092,0x527389)
+     box(x+s*(w*.5-.25),h+.17,z,.15,.34,d+.12,color)
+     for(let j=0;j<4;j++)lamp(...surface(s*(w*.5+.086),H*.5-j*.17,.06),color,.065)
+     tree(x+s*(w*.5-.32),z+d*.5+.72,.76+rand()*.42,i%2===0)
+   }
+   for(let j=0;j<w-.85;j+=.64)box(x-w*.5+.54+j,1.43,z+d*.5+.085,.44,1.38,.1,color,0,.55+rand()*.4)
+   box(x,2.18,z+d*.5+.16,w-.18,.17,.42,0x172943)
+   box(x,2.09,z+d*.5+.36,w-.28,.04,.08,color)
+   light(X,y,Z+.33,w*1.9,color,.14)
+ }
+ // The archive lighthouse is transparent between its ribs. Four crown
+ // rings revolve above the chequered roof like the rotating exhibition tower.
+ deck(0,0,7.45,7.66)
+ for(let i=0;i<4;i++){
+  const w=6.78-i*.68,y=1.09+i*.63
+  box(0,y,0,w,.72,w,0x1b3448)
+  box(0,y+.3,0,w+.15,.12,w+.15,i%2?0x86d8cc:0xf1b66f)
+  for(let j=0;j<12;j++)box((j-5.5)*w/12,y,0,.084,.54,w+.08,0x314d62)
+ }
+ box(0,6.44,0,2.18,8.46,2.18,0x0e273c)
+ for(let j=0;j<4;j++){
+  const a=j*PI/2,u=cos(a),v=sin(a)
+  function towerPoint(x,y,z){return [x*u+z*v,y,z*u-x*v]}
+  for(const s of [-1,1]){
+   box(...towerPoint(1.51*s,6.7,1.51),.21,7.8,.21,0x416775)
+   line(towerPoint(1.52*s,2.96,1.65),towerPoint(1.52*s,10.63,1.65),0x87f9dc,.086)
+   for(let i=0;i<14;i++){
+    let x=s*(1.25+.05*rand()),y=3.26+i*.51
+    line(towerPoint(x,y-.18,1.38),towerPoint(x,y+.18,1.38),i%2?0x75f1e2:0xffad76,.126)
+   }
+   for(let k=0;k<4;k++){
+    const x=1.55*s
+    line(towerPoint(x,3.3+k*1.84,1.4),towerPoint(x,5.1+k*1.84,-1.4),0x416c79,.09)
+   }
+  }
+ }
+ for(let i=0;i<5;i++){
+  const w=4.82-.76*i,y=10.56+i*.47
+  box(0,y,0,w,.29,w,0x375674)
+  box(0,y-.14,0,w+.1,.073,w+.1,i%2?0x7de9dc:0xffcb7a)
+  for(const s of [-1,1])lamp(s*w*.5,y,w*.5,0xffcd75,.16)
+ }
+ box(0,13.28,0,.32,2.25,.32,0x74e8d2)
+ for(let j=0;j<3;j++)for(let i=0;i<8;i++){
+  arc(0,9.8+j*1.09,0,3.65-j*.38,j%2?0xffd37f:0x8ce3d8,i*PI/4,.58,2,(j-1)*.56)
+ }
+ for(let i=0;i<3;i++){
+  const a=i*tau/3
+  lamp(3.65*cos(a),9.8-.56*sin(a),3.65*sin(a),0xffc874,.19,2)
+ }
+ lamp(0,14.5,0,0xffeb9c,.39,5)
+ arc(0,14.5,0,.82,0xffcf87,0,tau,2,.33)
+ for(const s of [-1,1]){
+  tree(2.82*s,2.76,1.34,true)
+  tree(2.85*s,-2.77,1.27,false)
+  deck(s*5.08,1.7,2.9,1.28)
+  deck(s*12.2,.69,5.04,1.24)
+  for(let j=0;j<3;j++){
+   const x=s*(17.4+j*3),z=4.12+rand()*2.25
+   deck(x,z,3.68,4.8)
+   building(x,z,3,2.54+rand()*4.5,2.1)
+   tree(x-.6,z+1.7,1.14,true)
+  }
+ }
+ // Cut the four large characters into a point grid rather than a HUD label.
+ const type=document.createElement('canvas')
+ type.width=40;type.height=160
+ const pen=type.getContext('2d')
+ pen.fillStyle='white';pen.font='bold 34px "Microsoft JhengHei", sans-serif'
+ pen.textBaseline='middle';pen.textAlign='center'
+ ;[...String.fromCodePoint(0x8fa8,0x8a8d,0x91cd,0x5851)].forEach((ch,i)=>pen.fillText(ch,20,20+40*i))
+ const alpha=pen.getImageData(0,0,40,160).data
+ for(let j=0;j<4;j++){
+   const a=j*PI*.5,dx=cos(a),dz=sin(a)
+   for(let i=0;i<160*40;i++)if(alpha[4*i+3]>110){
+    const u=(i%40-20)*.041
+    pt(dx*u+dz*1.14,10.1-floor(i/40)*.041,dx*1.14-dz*u,.054,i<3200?0xffd98c:0x91eed7)
+   }
+ }
+ // The double-decker runs along a separate, elevated viaduct.
+ const railZ=9.34
+ box(0,1.25,railZ,56,.36,1.28,0x2c4360)
+ for(let s of [-1,1]){
+  box(0,1.24,railZ+s*.655,56,.055,.02,0xc78968)
+  box(0,1.49,railZ+s*.35,56,.08,.069,0x588093)
+ }
+ for(let j=-6;j<=6;j++){
+  const x=j*4.45
+  box(x,.59,railZ,.49,1.21,.86,0x253d55)
+  box(x,1.71,railZ-.57,.065,3.96,.065,0x466078)
+  box(x,3.68,railZ-.29,.07,.054,.77,0x6c8190)
+  lamp(x,1.29,railZ+.69,0xffb262,.093)
+ }
+ line([-26.68,3.68,railZ],[26.68,3.68,railZ],0x52728a,.043)
+ function tram(x,y,z,w,h,d,c){box(x,1.62+y,railZ+z,w,h,d,c,1)}
+ tram(0,.88,0,3.25,1.72,.86,0xcd4938)
+ tram(0,1.77,0,3.35,.13,.96,0xffbb75)
+ tram(0,.86,0,3.32,.16,.91,0xffdf92)
+ tram(0,.14,0,3.36,.14,.89,0x132534)
+ tram(0,1.917,0,.08,.26,.08,0x84a2ac)
+ for(let j=0;j<8;j++)for(let i=0;i<2;i++)tram((j-3.5)*.396,.55+.76*i,0,.298,.408,.899,choose([0xffc975,0xffe597,0xffae68]))
+ for(let j=0;j<2;j++)tram(0,.55+j*.76,0,3.28,.428,.59,0xffcc84)
+ for(let s of [-1,1])lamp(1.67,1.912,railZ+.27*s,0xffe093,.15,1)
+ light(0,2.82,railZ+.72,4.77,0xffb160,.27,1)
+ // Suspended lanterns, and floating pinpricks from the point cloud.
+ for(let j=0;j<43;j++){
+   const x=rand()*46-23,y=1.8+rand()*14.9,z=-16+rand()*19
+   if(Math.abs(x)<4.1)continue
+   box(x,y,z,.19,.267,.19,0xff9d53,3)
+   box(x,y+.155,z,.209,.047,.209,0xffda77,3)
+   box(x,y-.21,z,.033,.135,.033,0xcc5847,3)
+   light(x,y,z+.12,1.76,0xff813a,.55,3)
+ }
+ for(let j=0;j<2200;j++)pt(rand()*52-26,rand()*17,rand()*30-16,.018+.028*rand(),choose([0x75a8c4,0x91e3e4,0xffcc81]),.52+rand()*.48,4)
+ const layers=[]
+ function layer(list,mode,primitive=gl.POINTS){
+   const vao=gl.createVertexArray(),buf=gl.createBuffer()
+   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,buf)
+   gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(list),gl.STATIC_DRAW)
+   for(const [i,n,off] of [[0,3,0],[1,3,12],[2,1,24],[3,1,28]]){
+    gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,n,gl.FLOAT,false,32,off)
+   }
+   gl.bindVertexArray(null)
+   const shape={vao,buf,mode,primitive,n:list.length/8}
+   layers.push(shape)
+   list.length=0
+   return shape
+ }
+ layer(faces,0,gl.TRIANGLES)
+ layer(dust,1)
+ const auras=layer(glow,2)
+ async function install({key,w,H,surface}){
+   const im=new Image()
+   im.src=media[key]
+   await im.decode()
+   if(!live)return
+   const tex=document.createElement('canvas')
+   const scale=min(w/im.naturalWidth,H/im.naturalHeight)
+   const W=im.naturalWidth*scale,h=im.naturalHeight*scale
+   tex.width=round(W*21);tex.height=round(h*21)
+   const g=tex.getContext('2d',{willReadFrequently:true})
+   g.drawImage(im,0,0,tex.width,tex.height)
+   const pixels=g.getImageData(0,0,tex.width,tex.height).data,tmp=[]
+   for(let j=0;j<tex.height;j++)for(let i=0;i<tex.width;i++){
+    const offset=4*(j*tex.width+i),c=[pixels[offset],pixels[offset+1],pixels[offset+2]]
+    const [x,y,z]=surface((i+.5-tex.width/2)/21,(tex.height/2-j-.5)/21,.041)
+    put(tmp,x,y,z,c,.078)
+   }
+   layer(tmp,1)
+ }
+ for(const panel of placards)install(panel).catch(()=>{if(live)notice.textContent=L('部分影像未能顯示',"Some images could not load")})
+ function target(){
+  const fb=gl.createFramebuffer(),col=gl.createTexture(),depth=gl.createRenderbuffer()
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.bindTexture(gl.TEXTURE_2D,col)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
+  for(const mode of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,mode,gl.CLAMP_TO_EDGE)
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,col,0)
+  gl.bindRenderbuffer(gl.RENDERBUFFER,depth)
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth)
+  let out={fb,col,depth,resize(w,h){
+    gl.bindTexture(gl.TEXTURE_2D,col)
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null)
+    gl.bindRenderbuffer(gl.RENDERBUFFER,depth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,w,h)
+  }}
+  assets.push(out);return out
+ }
+ const refl=target(),scene=target()
+ function size(){
+  const scale=min(.78,1360/max(1,root.clientWidth),800/max(1,root.clientHeight))
+  canvas.width=max(1,round(root.clientWidth*scale));canvas.height=max(1,round(root.clientHeight*scale))
+  for(const o of assets)o.resize(canvas.width,canvas.height)
+ }
+ on(window,'resize',size);size()
+ const home={a:.16,b:.246,x:0,y:5.55,z:0,d:32.7}
+ const cam={...home},goal={...home},keys=new Set(),touch=new Map()
+ let index=0,automatic=!matchMedia('(prefers-reduced-motion: reduce)').matches,t=0
+ function tour(which){
+  index=(which+9)%9
+  automatic=!index&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+  const p=placards[index-1]
+  if(p){
+   Object.assign(goal,{x:p.X,y:p.y,z:p.Z,a:p.yaw,b:.09,d:max(7.1,p.H*1.67,p.w*1.72)})
+   find('focus').textContent=p.name
+  }else{
+   Object.assign(goal,home);find('focus').textContent=L('海港全景',"Harbour")
+  }
+  goal.a+=tau*round((cam.a-goal.a)/tau)
+ }
+ on(find('prev'),'click',()=>tour(index-1));on(find('next'),'click',()=>tour(index+1))
+ on(find('focus'),'click',()=>tour(0))
+ function manual(){
+   automatic=false
+   find('focus').textContent=L('返回全景',"Panorama")
+ }
+ function pan(x,z){
+  const s=sin(goal.a),c=cos(goal.a)
+  goal.x=clamp(goal.x+c*x+s*z,-19,19)
+  goal.z=clamp(goal.z-s*x+c*z,-13,13)
+ }
+ function advance(dt){
+  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
+  if(automatic)goal.a=.16+.21*sin(.097*t)
+  const f=dt*goal.d*.37
+  pan(axis('KeyD','KeyA')*f,axis('KeyS','KeyW')*f)
+  goal.a+=dt*axis('ArrowLeft','ArrowRight')
+  goal.b=clamp(goal.b+.86*dt*axis('ArrowUp','ArrowDown'),.035,1.25)
+  goal.d=clamp(goal.d,5.8,56)
+  const s=1-Math.exp(-dt*6.9)
+  for(const k in cam)cam[k]+=(goal[k]-cam[k])*s
+ }
+ function key(e){
+  if(e.altKey||e.ctrlKey||e.metaKey)return
+  if(!/^(Key[WASD]|Arrow(Left|Up|Down|Right))$/.test(e.code))return
+  e.preventDefault();e.stopPropagation()
+  if(e.type==='keydown'){keys.add(e.code);manual()}else keys.delete(e.code)
+ }
+ on(window,'keydown',key,{capture:true});on(window,'keyup',key,{capture:true})
+ on(window,'blur',()=>{keys.clear();touch.clear()})
+ on(canvas,'wheel',e=>{e.preventDefault();manual();goal.d=clamp(goal.d*Math.exp(e.deltaY*.00125),5.8,56)},{passive:false})
+ on(canvas,'pointerdown',e=>{
+  manual();canvas.setPointerCapture(e.pointerId);touch.set(e.pointerId,[e.clientX,e.clientY])
+ })
+ on(canvas,'pointermove',e=>{
+  const old=touch.get(e.pointerId)
+  if(!old)return
+  const other=[...touch.values()].find(p=>p!==old)
+  const x=e.clientX,y=e.clientY,dx=x-old[0],dy=y-old[1]
+  if(other){
+   const ratio=hypot(other[0]-old[0],other[1]-old[1])/max(1,hypot(other[0]-x,other[1]-y))
+   goal.d=clamp(goal.d*ratio,5.8,56)
+   pan(-dx*.008,-dy*.008)
+  }else{
+   goal.a-=dx*.006;goal.b=clamp(goal.b+dy*.006,.035,1.25)
+  }
+  touch.set(e.pointerId,[x,y])
+ })
+ for(const ev of ['pointerup','pointercancel','lostpointercapture'])on(canvas,ev,e=>touch.delete(e.pointerId))
+ function draw(){
+  const sa=sin(cam.a),ca=cos(cam.a),sb=sin(cam.b),cb=cos(cam.b)
+  const eye=[cam.x+cam.d*sa*cb,cam.y+cam.d*sb,cam.z+cam.d*ca*cb]
+  const basis=[ca,0,-sa, -sa*sb,cb,-ca*sb, -sa*cb,-sb,-ca*cb]
+  const W=canvas.width,H=canvas.height,F=H*min(1.09,max(.59,W/H*1.13))
+  gl.viewport(0,0,W,H)
+  function uniforms(p){
+   const u=p.u;gl.useProgram(p.obj)
+   gl.uniform2f(u.resolution,W,H);gl.uniformMatrix3fv(u.camera,false,basis)
+   gl.uniform3fv(u.eye,eye);gl.uniform1f(u.t,t);gl.uniform1f(u.focal,F)
+  }
+  function display(layer){
+   gl.bindVertexArray(layer.vao)
+   gl.uniform1i(world.u.mode,layer.mode)
+   gl.drawArrays(layer.primitive,0,layer.n)
+  }
+  function geometry(mirror){
+   uniforms(world);gl.uniform1f(world.u.mirror,mirror)
+   gl.enable(gl.DEPTH_TEST)
+   for(const l of layers)if(l!==auras)display(l)
+   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)
+   gl.depthMask(false);display(auras);gl.depthMask(true)
+   gl.disable(gl.BLEND);gl.disable(gl.DEPTH_TEST)
+   gl.bindVertexArray(null)
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,refl.fb)
+  gl.clearColor(.016,.045,.091,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
+  geometry(-1)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,scene.fb)
+  gl.clear(gl.DEPTH_BUFFER_BIT)
+  uniforms(atmosphere);gl.bindTexture(gl.TEXTURE_2D,refl.col)
+  gl.drawArrays(gl.TRIANGLES,0,3)
+  geometry(1)
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(post.obj)
+  gl.uniform2f(post.u.resolution,W,H)
+  gl.bindTexture(gl.TEXTURE_2D,scene.col)
+  gl.drawArrays(gl.TRIANGLES,0,3)
+ }
+ let prev=performance.now()
+ function tick(now){
+  if(!live)return
+  if(now-prev>26){
+    const dt=min(.09,(now-prev)*.001);prev=now;t+=dt
+    advance(dt);draw()
+  }
+  frame=requestAnimationFrame(tick)
+ }
+ draw();frame=requestAnimationFrame(tick)
+ on(find('snap'),'click',()=>{
+   draw()
+   const card=document.createElement('canvas'),scale=max(1,Math.ceil(1152/max(canvas.width,canvas.height)))
+   card.width=canvas.width*scale
+   const W=card.width,H=canvas.height*scale,unit=max(1,round(W/620)),band=max(unit*54,68)
+   card.height=H+band
+   const c=card.getContext('2d');c.imageSmoothingEnabled=false
+   c.drawImage(canvas,0,0,W,H)
+   c.fillStyle='#0b192b';c.fillRect(0,H,W,band)
+   c.fillStyle='#ffdea0';c.font='bold '+max(17,16*unit)+'px "Microsoft JhengHei",sans-serif';c.textBaseline='middle'
+   c.fillText(L('辨認・重塑　／　記憶之城',"Recognition & Reconstruction  /  City of Memory"),unit*13,H+band*.51,W-165*unit)
+   c.textAlign='right';c.fillStyle='#94ebd6';c.font='bold '+max(12,10*unit)+'px Consolas,monospace'
+   c.fillText('ZUNYI  ◆  08 / 08',W-unit*14,H+band*.53)
+   for(const [i,col] of palette.entries()){
+     c.fillStyle='#'+col.toString(16);c.fillRect(floor(i*W/8),H,Math.ceil(W/8),unit*2)
+   }
+   card.toBlob(blob=>{
+     if(!blob)return
+     const url=URL.createObjectURL(blob),a=document.createElement('a')
+     a.href=url;a.download=EN?'City-of-Memory-'+Date.now()+'.png':L('記憶之城-',"City of Memory-")+Date.now()+'.png';a.click()
+     setTimeout(()=>URL.revokeObjectURL(url),6000)
+     notice.textContent=L('紀念照已製作　◆　PNG',"Photo ready  ◆  PNG")
+     clearTimeout(timer);timer=setTimeout(()=>notice.textContent='',2200)
+   })
+ })
+ return ()=>{
+   live=false;cancelAnimationFrame(frame);events.abort();clearTimeout(timer)
+   for(const l of layers){gl.deleteVertexArray(l.vao);gl.deleteBuffer(l.buf)}
+   for(const o of assets){gl.deleteFramebuffer(o.fb);gl.deleteRenderbuffer(o.depth);gl.deleteTexture(o.col)}
+   for(const program of programs)gl.deleteProgram(program)
+   gl.getExtension('WEBGL_lose_context')?.loseContext()
+   root.remove()
+ }
+}
+
+;
 'use strict';
 (()=>{
- const title=L('記憶被改寫了',"Memory Rewritten")
- const mode=EN?'Archive':'ARCHIVE'
- const sourceKey='zunyi-archive-v1'
+ const title=L('城市記憶修復師',"City Memory Restorer")
+ const mode='ARCHIVE'
+ const sourceKey='zunyi-repairs-v1'
  const modal=$('mission')
- const award=()=>L('查看我的結局',"See my ending")
+ const award=()=>L('進入記憶之城',"Enter the City of Memory")
  const ids=['thermal','archive','resin','spring','iron','past','time','paper']
  const shortcut={thermal:'K',archive:'2',resin:'J',spring:'3',iron:'4',past:'5',time:'8',paper:'9'}
  const lookup=id=>({atlas:'past',space:'iron',sea:'spring',flight:'spring',dreams:'spring'}[id]||id)
@@ -1830,21 +2927,19 @@ function stamp(id,altered=false){
   L('邢鈺欣用拼貼與縫補重組童年片段。',"Xing Yuxin stitches fragments of childhood back together in a collage."),L('小時候，我把寄給未來的信掛在鹿角上。',"As a child, I hung a letter to my future self from a deer’s antlers."),[100,18,34,35],L('鹿角右上方的信封變成了菱形風箏。',"The envelope above the antlers on the right has become a diamond-shaped kite."),[L('右上掛飾',"Object at the top right"),L('鹿角',"Antlers"),L('左邊紙鶴',"Paper crane on the left")]]
  }
  const number=n=>String(n).padStart(2,'0')
- const freshState=()=>({seen:[],keep:[],solved:[],answers:{},assist:[],phase:'first',seed:Math.floor(100000+Math.random()*899999)})
+ const freshState=()=>({solved:[]})
  function restore(){
   try{
    const s=JSON.parse(localStorage.getItem(sourceKey))
-   if(s&&['first','second','end'].includes(s.phase)&&['keep','seen','solved','assist'].every(k=>Array.isArray(s[k])&&s[k].every(id=>ids.includes(id)))&&s.keep.length<=3&&s.answers&&Number.isInteger(s.seed))return s
+   if(Array.isArray(s?.solved))return {solved:[...new Set(s.solved.filter(id=>ids.includes(id)))]}
   }catch{}
   return freshState()
  }
  let st=restore(),kind='',dispose=null,back=null,live=false,saved=true,refresh=true
- const complete=()=>st.phase==='end'
- const investigating=()=>st.phase==='second'
- const solved=id=>Object.hasOwn(st.answers,id)
- const pending=()=>ids.filter(id=>investigating()?!st.keep.includes(id)&&!solved(id):!st.seen.includes(id))
- const stepCount=()=>st.phase==='first'?st.seen.length:Object.keys(st.answers).length
- const progressLabel=()=>complete()?L('任務完成',"Complete"):investigating()?L('核對 ',"Checked ")+stepCount()+' / 5':L('查看 ',"View ")+stepCount()+L(' / 8　保存 '," / 8 · Kept ")+st.keep.length+' / 3'
+ const stepCount=()=>st.solved.length
+ const complete=()=>stepCount()===ids.length
+ const pending=()=>ids.filter(id=>!st.solved.includes(id))
+ const progressLabel=()=>complete()?L('任務完成',"Complete"):L('修復 ',"Restored ")+stepCount()+' / 8'
  function save(){
   try{localStorage.setItem(sourceKey,JSON.stringify(st));saved=true}catch{saved=false}
   sync()
@@ -1867,23 +2962,20 @@ function stamp(id,altered=false){
   const id=lookup(currentId),active=looking()
   $('playTask').hidden=!active
   if(active){
-   $('playTask').textContent=(investigating()&&!st.keep.includes(id)&&!solved(id)?L('辨認異常',"Spot changes"):L('查看記憶',"View memory"))
+   $('playTask').textContent=st.solved.includes(id)?L('重玩這一關',"Play again"):L('開始修復',"Start repair")
    $('playTask').title=L('空白鍵',"Space")
   }
   $('readLog').hidden=false
   const next=pending()[0]
-  const text=complete()?award():next?L('下一站 · ',"Next stop · ")+label(next):st.keep.length===3?L('封存三段記憶',"Seal memories"):L('挑選三段記憶',"Choose three")
+  const text=complete()?award():L('下一站 · ',"Next stop · ")+label(next)
   $('questBar').innerHTML=L('<button data-do="book" id="ledger"><kbd>Q</kbd> 任務冊 <b>',"<button data-do=\"book\" id=\"ledger\"><kbd>Q</kbd> Journal <b>")+progressLabel()+'</b></button><button data-do="next" id="jump">'+text+'　▸</button>'
  }
  function echoes(){
   let a=[]
-  if(st.phase!=='first'){
-   for(const id of ids){
-    const alt=!st.keep.includes(id)&&!st.answers[id]?.right
-    const hide={resin:'brace',spring:'tower',iron:'steel',past:'map'}[id]
-    a.push({where:nodes[id][4],hide,sheet:stamp(id,alt),ink:alt?0xff9969:0x7fe4d4})
-   }
-  }
+  st.solved.forEach((id,j)=>{
+    const angle=2*Math.PI*j/8
+    a.push({where:[1,.12+1.3*Math.sin(angle),3.83+.22*Math.cos(angle*2),.94+1.3*Math.cos(angle),angle,.82],ink:0x94efda,hide:'tower',sheet:stamp(id)})
+   })
   stage.setEchoes(a)
   fresh=true
  }
@@ -1916,11 +3008,11 @@ function stamp(id,altered=false){
   if(reader.open)closeTalk()
   clearLayer()
   kind='home';back=null;modal.className='screen-home';refresh=true
-  const resume=st.seen.length||st.solved.length||complete()
-  const deck=['past','archive','spring']
+  const resume=stepCount()>0
+  const deck=['time','thermal','paper']
   modal.innerHTML='<div class="coverText"><div class="brand"><em>'+mode+L('</em><span>辨認・重塑　／　遵義</span></div>',"</em><span>Recognition & Reconstruction  /  Zunyi</span></div>")+
-   '<div class="coverStory"><div class="signal">'+(L('2126 年　／　記憶保存計畫',"2126  /  Memory archive"))+'</div><h1 id="qTitle">'+title+'</h1>'+
-   '<p>'+(L('八段記憶，只能留下三段。<br>一百年後，你還認得被改寫的過去嗎？',"Eight memories. You can keep only three.<br>A century later, will you recognise what changed?"))+'</p>'+
+   '<div class="coverStory"><div class="signal">'+L('修復任務　／　08 枚碎片',"Restoration  /  08 fragments")+'</div><h1 id="qTitle">'+title+'</h1>'+
+   '<p>'+L('城市的記憶散落在展場裡。<br>解開八件作品的謎題，讓影像塔重新亮起。',"Memories of the city lie scattered through the gallery.<br>Solve eight puzzles to light up the image tower.")+'</p>'+
    '<div class="coverCards">'+deck.map(id=>picture(id)).join('')+'</div>'+
    '<div class="labFoot">'+btn('play',resume?L('繼續遊戲　▸',"Continue ▸"):L('開始遊戲　▸',"Play ▸"),'primary')+(resume?btn('reset',L('重新開始',"Start over"),'minor'):btn('how',L('玩法說明',"How to play"),'minor'))+'</div></div>'+
    '<div class="homeFoot">'+archiveLinks()+'</div></div>'
@@ -1946,11 +3038,11 @@ function stamp(id,altered=false){
   return false
  }
  function how(home){
-  panel('instructions',L('遊戲說明　／　',"How to play / ")+mode,title,'<div class="rules">'+(   L('<p><b>01　辨認</b>查看八幅像素記憶圖。仔細看圖，只能選三幅保存，封存前都能更換。</p><p><b>02　重塑</b>回到展場，找出其餘五幅圖被改動的位置。可以查原檔，或選擇相信眼前的版本。</p><p><b>03　我們的過去</b>你的選擇會改變結局。翻開未來的故事，看看哪些情節是系統補寫的。</p>',"<p><b>01   Recognise</b>Study eight pixel scenes. Choose three to keep. You can change your mind until you seal them.</p><p><b>02   Reconstruct</b>Revisit the five remaining images. Find a change, consult the original or trust what you see.</p><p><b>03   Our past</b>Your choices shape the ending. Uncover which details the archive invented.</p>"))+
+  panel('instructions',L('遊戲說明　／　',"How to play / ")+mode,title,'<div class="rules">'+   L('<p><b>01　走到作品前</b>選「開始修復」，跟着各關的提示操作。隨時可離開，完成的關卡都會保留。</p><p><b>02　收集八枚碎片</b>每解開一個謎題，中央影像塔就會多出一幅像素畫。</p><p><b>03　進入城市</b>收齊後從任務冊進入記憶之城，自由探索並拍攝紀念照。</p>',"<p><b>01   Visit a work</b>Choose Start repair and follow the clues. You can leave at any time. Completed repairs are saved.</p><p><b>02   Collect eight fragments</b>Each puzzle you solve adds a pixel scene to the image tower in the main gallery.</p><p><b>03   Explore the city</b>Once you have all eight, open the journal to enter the City of Memory. Explore the harbour and take a photo.</p>")+
    '</div><p class="quiet">'+(touchMode()?L('點按「下一站」直接前往作品，或用搖桿行走、拖曳轉向、雙指縮放。<br>本機保存進度。',"Tap Next stop to visit a work, or move with the joystick, drag to turn and pinch to zoom.<br>Progress is saved on this device."):L('WASD 行走　／　拖曳轉向　／　Q 任務冊　／　Esc 返回<br>點選「下一站」可直接前往作品。進度儲存在這部裝置。',"WASD to walk · Drag to turn · Q for journal · Esc to return<br>Next stop takes you straight to a work. Progress is saved on this device."))+'</p><div class="labFoot">'+btn(home?'play':'book',home?L('開始遊戲　▸',"Play ▸"):L('返回任務冊',"Back to journal"),'primary')+'</div>',home?intro:book)
  }
  function launch(){
-  const resume=st.seen.length||st.solved.length||complete()
+  const resume=stepCount()>0
   hideLayer();live=true;go(0);echoes()
   if(resume||fallback)book()
   else say(touchMode()?L('點按「下一站」開始，或用左下搖桿行走',"Tap Next stop or use the joystick to walk"):L('WASD 走近作品，或點右上角「下一站」',"Walk with WASD or choose Next stop"))
@@ -1963,136 +3055,41 @@ function stamp(id,altered=false){
  function next(){
   if(complete())return finish()
   const id=pending()[0]
-  if(!id)return st.keep.length===3?seal():book()
   jump(id,false)
  }
- function arrive(id){
-  if(!live||!investigating())return
-  const q=lookup(id)
-  if(ids.includes(q)&&!st.keep.includes(q)&&!solved(q))probe(q)
- }
- function openTask(id){
-  if(!ids.includes(id))return
-
-  if(st.phase==='first')return choose(id)
-  if(st.keep.includes(id))return preserved(id)
-  if(solved(id))return result(id)
-  probe(id)
- }
+ function openTask(id){if(ids.includes(id))playRepair(id)}
  function book(){
-  const first=st.phase==='first'
-  let heading=first?L('辨認　／　只留下三段記憶',"Choose three memories"):complete()?L('我們的過去',"Our past"):L('重塑　／　回到改寫後的展場',"Revisit the altered gallery")
-  const desc=complete()?L('三段記憶已封存，其餘五幅已核對。可以再次查看結局，或重訪作品。',"Three memories sealed, five checked. Revisit the works or see your ending again."):first?L('點選展品查看記憶。看完八段後，挑出你想帶到 2126 年的三段記憶。',"Open each work to view its memory. After seeing all eight, choose three to take to 2126."):L('三段記憶已封存。重看其餘五幅像素圖，辨認系統改寫的細節。',"Your three memories are safe. Examine the other five and find the changes.")
+  const heading=title
+  const desc=complete()?L('八幅像素畫已掛上中央影像塔。進入記憶之城探索，或選一件作品重玩。',"All eight scenes are on the image tower. Enter the City of Memory or replay a puzzle."):L('選一個展點前往修復。已修復的碎片會出現在中央影像塔上。',"Choose a work to visit. Each fragment you restore appears on the image tower.")
   const cards=ids.map(id=>{
-   const n=nodes[id],kept=st.keep.includes(id),seen=st.seen.includes(id)
-   const finished=first?seen:solved(id)||kept
-   const tag=kept?L('◆ 已保存',"◆ Kept"):first?(seen?L('已看過',"Seen"):L('查看記憶',"View memory")):solved(id)?(st.answers[id].right?L('◆ 已還原',"◆ Restored"):L('已核對',"Checked")):L('辨認異常',"Spot changes")
-   const display=finished||(!first&&!kept)
-   return '<button class="exCard '+(kept?'keep':finished?'done':'')+'" data-do="goto-'+id+'"><span class="cardArt">'+(display?picture(id,!first&&!kept&&!st.answers[id]?.right):'<img src="'+media[works[id].images[0]]+'" alt="">')+'<kbd>'+shortcut[id]+'</kbd></span><strong>'+n[2]+'</strong><span>'+tag+'</span></button>'
+   const finished=st.solved.includes(id)
+   const tag=finished?L('◆ 已修復',"◆ Restored"):L('開始修復',"Start repair")
+   return '<button class="exCard '+(finished?'done':'')+'" data-do="goto-'+id+'"><span class="cardArt">'+picture(id)+'<kbd>'+shortcut[id]+'</kbd></span><strong>'+nodes[id][2]+'</strong><span>'+tag+'</span></button>'
   }).join('')
-  const main=complete()?btn('finish',award()+'　▸','primary'):pending().length?toNext():st.keep.length===3?btn('seal',L('封存三段記憶　▸',"Seal memories ▸"),'primary'):btn('select',L('挑選記憶　▸',"Choose memories ▸"),'primary')
-  panel('book',mode+'　／　'+progressLabel(),heading,'<p class="brief">'+desc+'</p><div class="cards">'+cards+'</div><div class="labFoot">'+main+(first&&st.keep.length&&(pending().length||st.keep.length===3)?btn('select',L('更換記憶',"Change selection"),'minor'):'')+btn('how',L('玩法說明',"How to play"),'minor')+btn('home',L('主畫面',"Main menu"),'minor')+'</div><div class="bookLinks">'+archiveLinks()+'</div>'+(!saved?L('<p>瀏覽器未開放本機儲存，離開此頁後進度將清除。</p>',"<p>Local storage is off. Progress will be lost when you leave.</p>"):''))
+  const main=complete()?btn('finish',award()+'　▸','primary'):toNext()
+  panel('book',mode+'　／　'+progressLabel(),heading,'<p class="brief">'+desc+'</p><div class="cards">'+cards+'</div><div class="labFoot">'+main+btn('how',L('玩法說明',"How to play"),'minor')+btn('home',L('主畫面',"Main menu"),'minor')+'</div><div class="bookLinks">'+archiveLinks()+'</div>'+(!saved?L('<p>瀏覽器未開放本機儲存，離開此頁後進度將清除。</p>',"<p>Local storage is off. Progress will be lost when you leave.</p>"):''))
  }
- function memoryHead(id){return nodes[id][1]+L('的記憶　／　'," /  ")+nodes[id][2]}
- function choose(id){
-  if(!st.seen.includes(id)){st.seen.push(id);save()}
-  const kept=st.keep.includes(id)
-  const action=kept?btn('drop-'+id,L('移出保存格',"Remove"),'minor'):st.keep.length===3?btn('swap-'+id,L('替換記憶',"Swap"),'minor'):btn('keep-'+id,L('保存記憶　＋',"Keep +"),'primary')
-  const proceed=pending().length?L('下一站',"Next stop"):L('整理記憶',"Review")
-  panel('choice',L('01　／　辨認　　　',"01   /   Recognise   ")+progressLabel(),memoryHead(id),'<div class="artPair">'+picture(id)+'<div><h3>'+label(id)+'</h3><p>'+nodes[id][5]+L('</p><p class="quiet">這幅像素圖取材自作品。記住它的細節，百年後你會再見到它。</p><div class="pockets">',"</p><p class=\"quiet\">This pixel scene draws on the artwork. Remember the details. You will see it again in a century.</p><div class=\"pockets\">")+[0,1,2].map(j=>st.keep[j]?picture(st.keep[j]):'<span>＋</span>').join('')+'</div><div class="labFoot">'+action+btn('next',(kept||!pending().length?proceed:L('先不保存',"Skip"))+'　▸',kept||st.keep.length===3?'primary':'minor')+'</div></div></div><div class="labFoot">'+logBtn()+btn('close',L('返回作品',"Back to work"),'minor')+'</div>')
- }
- function select(replaceId){
-  const one=id=>'<button class="exCard '+(st.keep.includes(id)?'keep':'')+'" data-do="'+(replaceId?'with-'+replaceId+'-'+id:'toggle-'+id)+'">'+picture(id)+'<strong>'+label(id)+'</strong><span>'+(replaceId?L('換走這一段',"Replace this one"):st.keep.includes(id)?L('◆ 已保存',"◆ Kept"):L('＋ 保存',"+ Keep"))+'</span></button>'
-  panel('select',L('保存格　／　',"Kept  / ")+st.keep.length+' · 3',replaceId?L('要用「',"Which memory should “")+label(replaceId)+L('」換走哪段記憶？',"” replace?"):L('帶到未來的三段記憶',"Three memories for the future"),'<div class="cards">'+(replaceId?st.keep:st.seen).map(one).join('')+'</div><div class="labFoot">'+(!replaceId&&!pending().length&&st.keep.length===3?btn('seal',L('封存三段記憶　▸',"Seal memories ▸"),'primary'):'')+logBtn()+'</div>',book)
- }
- function toggle(id,fromBook){
-  if(st.keep.includes(id))st.keep=st.keep.filter(x=>x!==id)
-  else if(st.keep.length>=3)return select(id)
-  else st.keep.push(id)
-  save()
-  if(fromBook)select();else choose(id)
- }
- function seal(){
-  if(st.phase!=='first'||st.keep.length!==3||st.seen.length!==8)return book()
-  panel('seal',L('存檔　／　2026 → 2126',"Archive  /  2026 → 2126"),L('三段記憶，即將封存',"Seal these three memories?"),'<div class="triptych">'+st.keep.map(id=>'<div>'+picture(id)+'<strong>'+label(id)+'</strong></div>').join('')+L('</div><p>另外五幅記憶圖將由系統補寫。封存後，你要回到展場，親自找出被改動的細節。</p><div class="labFoot">',"</div><p>The archive will fill in gaps in the other five. Return to the gallery and look for the details it changed.</p><div class=\"labFoot\">")+btn('rewrite',L('封存，前往 2126　▸',"Seal and travel to 2126 ▸"),'primary')+btn('select',L('重新挑選',"Choose again"),'minor')+'</div>',book)
- }
- function rewrite(){
-  st.phase='second';save()
-  if(reader.open)closeTalk()
-  go(0);echoes()
-  document.body.classList.add('rewritten')
-  refresh=true
-  panel('rewrite',L('2126　／　重塑',"2126  /  Reconstruct"),L('偵測到 5 處記憶異常',"Five changes detected"),'<div class="reels">'+pending().map(id=>picture(id,true)).join('')+L('</div><p>三份原檔依然完整。其餘五幅畫面，各有一個細節被改寫了。</p><p class="quiet">跟着橙色圖框重訪作品。點出畫面中的異常，或選擇相信眼前的記憶。你隨時可以翻查原檔。</p><div class="labFoot">',"</div><p>The three originals are intact. One detail has changed in each remaining scene.</p><p class=\"quiet\">Follow the orange frames. Select the change or trust what you see. You can check the originals before deciding.</p><div class=\"labFoot\">")+toNext(L('開始辨認',"Start looking"))+btn('close',L('步行回展場',"Back to gallery"),'minor')+'</div>')
- }
- function preserved(id){
-  panel('choice',L('2126　／　封存完好',"2126  /  Preserved"),memoryHead(id),'<div class="artPair">'+picture(id)+'<div><h3>'+label(id)+'</h3><p>'+nodes[id][5]+L('</p><p>這幅圖被你保留了下來，和一百年前一樣。</p><div class="labFoot">',"</p><p>You kept this image. It looks just as it did a century ago.</p><div class=\"labFoot\">")+(complete()?btn('finish',award(),'primary'):toNext())+logBtn()+'</div></div></div>')
- }
- function probe(id,original=false){
+ function playRepair(id){
   const n=nodes[id]
-  const order=[0,1,2].map(x=>(x+ids.indexOf(id)*5+st.seed)%3)
-  if(original&&!st.assist.includes(id)){st.assist.push(id);save()}
-  const body='<div class="artPair"><div class="probeFrame"><div class="probe '+(original?'original':'')+L('" role="img" aria-label="像素記憶圖">',"\" role=\"img\" aria-label=\"Pixel memory\">")+picture(id,!original)+'</div><div class="stampDate">'+(original?L('2026　／　原始記憶圖',"2026  /  Original"):L('2126　／　重構記憶圖',"2126  /  Reconstruction"))+'</div></div><div><h3>'+(original?L('原檔已開啟',"Original image"):L('哪裡不一樣了？',"What changed?"))+'</h3><p class="quiet">'+(original?L('記住輪廓和位置。返回百年後的畫面，再作判斷。',"Study the shapes and positions. Go back to 2126 to decide."):L('點一下圖片中的異常位置，或直接選擇一處細節。每幅圖只判斷一次。',"Tap the changed detail in the picture or choose an option. You get one answer per image."))+'</p>'+
-   (original?btn('probe-'+id,L('返回辨認　▸',"Back to 2126 ▸"),'primary'):'<div class="options">'+order.map(j=>btn('test-'+id+'-'+j,n[9][j],'option')).join('')+'</div>'+btn('trust-'+id,L('相信眼前的記憶',"Trust this memory"),'trust'))+
-   '</div></div><div class="labFoot">'+(!original?btn('peek-'+id,st.assist.includes(id)?L('再看原檔',"Check again"):L('查閱原始檔案',"See original"),'minor'):'')+btn('close',L('先看作品',"View artwork"),'minor')+logBtn()+'</div>'
-  panel('probe',L('02　／　重塑　　　已核對 ',"02  /  Reconstruct    ·    Checked ")+stepCount()+' / 5',memoryHead(id),body,original?()=>probe(id):hideLayer)
-  if(!original)modal.querySelector('.probe').onclick=e=>{
-   const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*160,y=(e.clientY-r.top)/r.height*100
-   const [u,v,w,h]=n[7]
-   answer(id,x>=u-2&&x<=u+w+2&&y>=v-2&&y<=v+h+2,'point')
-  }
- }
- function answer(id,right,via){
-  if(!investigating()||solved(id)||st.keep.includes(id))return
-  st.answers[id]={right,via}
-  if(Object.keys(st.answers).length===5)st.phase='end'
-  save();echoes();result(id)
- }
- function result(id){
-  const res=st.answers[id],n=nodes[id],[x,y,w,h]=n[7]
-  const box='<span class="marked" style="left:'+x/1.6+'%;top:'+y+'%;width:'+w/1.6+'%;height:'+h+'%"></span>'
-  panel('answer',L('已核對　',"Checked ")+stepCount()+' / 5　　'+n[2],res.right?L('找到了，這段記憶已還原',"Found it. Memory restored."):res.via==='trust'?L('你選擇接受新的記憶',"You accepted the new memory"):L('改變藏在另一處',"The change was elsewhere"),'<div class="compare">'+[0,1].map(i=>'<div><div class="diff">'+picture(id,!!i)+box+'</div><strong>'+(i?L('2126　／　重構',"2126  /  Reconstruction"):L('2026　／　原檔',"2026  /  Original"))+'</strong></div>').join('')+'</div><p>'+n[8]+'</p><div class="labFoot">'+(complete()?btn('finish',L('查看我的結局　▸',"See my ending ▸"),'primary'):toNext())+btn('close',L('繼續參觀',"Gallery"),'minor')+logBtn()+'</div>')
- }
- function verdict(){
-  const right=Object.values(st.answers).filter(a=>a.right).length
-  const subtitle=right>=4?L('記憶守護者',"Keeper of memories"):right>=2?L('模糊的見證者',"Uncertain witness"):L('被重塑的人',"A life rewritten")
-  const story=st.keep.map((id,i)=>EN?nodes[id][6]:[L('我還記得，',"I remember. "),L('那時，',"Back then. "),L('後來，',"Later. ")][i]+nodes[id][6])
-  return {right,subtitle,story}
- }
- function ending(reveal=false){
-  const {right,subtitle,story}=verdict()
-  const entries=st.keep.map((id,j)=>'<div>'+picture(id)+'<strong>'+label(id)+'</strong><p>'+story[j]+'</p>'+(reveal?L('<small>作品的線索</small><p>',"<small>In the work</small><p>")+nodes[id][5]+'</p>':'')+'</div>').join('')
-  panel('ending',L('03　／　我們的過去　　　',"03  /  Our past   ")+right+L(' / 5 處還原　·　查閱 '," / 5 restored  ·  Originals viewed ")+st.assist.length+L(' 份原檔'," "),subtitle,L('<p class="brief">2126 年，系統把你保存的三幅圖，寫成了同一個人的回憶。</p><div class="triptych report">',"<p class=\"brief\">In 2126 the archive turned your three images into one person’s memories.</p><div class=\"triptych report\">")+entries+'</div><p class="quiet">'+(reveal?L('上面的自述由遊戲按你的選擇拼寫。三幅作品確實存在，但沒有證據顯示它們曾經屬於同一個人的生活。',"The game pieced this voice together from your choices. All three works exist. Nothing tells us they belonged to a single life."):L('一百年後，還有人能分清哪部分是記錄，哪部分是想像嗎？',"A century from now, who could tell where the record ends and imagination begins?"))+'</p><div class="labFoot">'+(reveal?btn('souvenir',L('下載紀念海報 ↓',"Save poster ↓"),'primary'):btn('reveal',L('揭開故事的來源　▸',"Reveal the sources ▸"),'primary'))+btn('reset',L('再選一次',"Play again"),'minor')+logBtn()+'</div>')
- }
- function poster(){
-  const {right,subtitle,story}=verdict()
-  const c=document.createElement('canvas');c.width=1200;c.height=1600
-  const g=c.getContext('2d')
-  g.imageSmoothingEnabled=false
-  const bg=g.createLinearGradient(0,0,1200,1600)
-  bg.addColorStop(0,'#143448');bg.addColorStop(1,'#060e18')
-  g.fillStyle=bg;g.fillRect(0,0,1200,1600)
-  g.strokeStyle='#79cabc';g.lineWidth=3;g.strokeRect(33,33,1134,1534)
-  for(let j=0;j<245;j++){g.fillStyle=j%3?'#90dbc13d':'#f9bd6640';g.fillRect(42+(j*179)%1104,42+(j*j*23)%1512,3,3)}
-  const line=(s,x,y,z,col='#fdf1d4',limit=1000)=>{g.fillStyle=col;g.font='bold '+z+'px "Microsoft JhengHei",sans-serif';g.fillText(s,x,y,limit)}
-  const mint='#9adfce',gold='#ffc57e'
-  line(L('辨認・重塑    ／    遵義    2026 — 2126',"Recognition & Reconstruction    /    Zunyi    2026 — 2126"),85,118,31,mint)
-  line(subtitle,80,245,90)
-  line(L('我保存的三段記憶',"My three memories"),86,333,36,gold)
-  line('No. '+st.seed,858,333,29,mint)
-  st.keep.forEach((id,j)=>{
-   const y=389+j*296
-   g.drawImage(stamp(id),88,y,368,230)
-   line('0'+(j+1)+'   ／   '+nodes[id][2],500,y+49,32,mint,586)
-   if(EN){let row='',dy=97;for(const word of story[j].split(' ')){if(row.length+word.length>35){line(row,500,y+dy,25,'#fff0d0',595);row='';dy+=32}row+=(row?' ':'')+word}line(row,500,y+dy,25,'#fff0d0',595)}else line(story[j],500,y+119,29,'#fff0d0',596)
-   line(L('遊戲虛構自述',"Fiction written by the game"),500,y+207,22,gold)
+  panel('repair',L('修復任務　',"Repair ")+number(ids.indexOf(id)+1)+' / 08　　'+n[2],(EN?'Memory / '+n[1]:n[1]+L('的記憶'," memory")),'<div class="repair"></div>')
+  const clean=mountRepair(modal.querySelector('.repair'),id,()=>{
+   if(kind!=='repair')return
+   if(!st.solved.includes(id))st.solved.push(id)
+
+   save();echoes()
+   panel('prize',L('碎片已歸檔　／　',"Fragment archived / ")+stepCount()+' · 8',complete()?L('八段記憶已接通',"Eight memories reunited"):(EN?n[1]+' · Memory restored':n[1]+L('的記憶已修復'," · Memory restored")),'<div class="artPair">'+picture(id)+'<div><h3>'+n[2]+'</h3><p>'+n[5]+'</p><p class="quiet">'+(complete()?L('影像塔已亮起，你可以進入由八段記憶組成的城市。',"The tower is lit. Your eight memories have become a city. Step inside."):(EN?'“'+n[0]+'” is now on the image tower.':'「'+n[0]+L('」已掛上中央影像塔。',"” is now on the image tower.")))+'</p><div class="labFoot">'+(complete()?btn('finish',award()+'　▸','primary'):toNext())+logBtn()+'</div></div></div><div class="labFoot">'+btn('close',L('返回作品',"Back to work"),'minor')+btn('tower',L('前往影像塔',"Visit the tower"),'minor')+'</div>')
   })
-  g.fillStyle='#436674';g.fillRect(85,1294,1030,3)
-  line(L('還原 ',"Restored ")+right+L(' / 5 處異常　　　查閱 '," / 5 changes   ·   Originals viewed ")+st.assist.length+L(' 份原檔'," "),86,1370,32,mint)
-  line(L('你選擇留下的過去，是否真的發生過？',"Did the past you kept ever happen?"),86,1458,40)
-  line(L('像素記憶圖取材自展覽作品，故事由遊戲依選擇組合。',"Pixel scenes inspired by the exhibition. Story assembled from your choices."),86,1515,22,mint)
-  const a=document.createElement('a');a.download=L('記憶檔案-',"Memory-archive-")+st.seed+'.png';a.href=c.toDataURL('image/png');a.click()
+  dispose=typeof clean==='function'?clean:null
  }
- function finish(){if(complete())ending();else book()}
+ function city(){
+  clearLayer();kind='city';back=book
+  modal.className='screen-city'
+  modal.innerHTML=L('<div class="city-scene"></div><button id="cityExit" data-do="book">任務冊　×</button>',"<div class=\"city-scene\"></div><button id=\"cityExit\" data-do=\"book\">Journal ×</button>")
+  modal.setAttribute('aria-label',L('記憶之城',"City of Memory"))
+  if(!modal.open)modal.showModal()
+  dispose=mountCity(modal.querySelector('.city-scene'))
+ }
+ function finish(){if(complete())city();else book()}
  function requestReset(){
   const prev=kind
   panel('reset',L('重玩遊戲',"Replay"),L('開始新的旅程？',"Start again?"),L('<p>這會清除目前的遊戲進度。</p><div class="labFoot">',"<p>This will erase your progress in both languages.</p><div class=\"labFoot\">")+btn('restart',L('確定重新開始',"Start again"),'minor')+btn('cancelReset',L('保留進度',"Keep progress"),'primary')+'</div>',prev==='home'?intro:book)
@@ -2101,11 +3098,9 @@ function stamp(id,altered=false){
   const [verb,id,sub]=command.split('-')
   const actions={
    play:launch,home:intro,book,next,close:()=>back?.(),how:()=>how(kind==='home'),
-   goto:()=>jump(id,false),select:()=>select(),keep:()=>toggle(id,false),drop:()=>toggle(id,false),
-   toggle:()=>toggle(id,true),swap:()=>select(id),with:()=>{st.keep[st.keep.indexOf(sub)]=id;save();select()},
-   seal,rewrite,peek:()=>probe(id,true),probe:()=>probe(id),test:()=>answer(id,sub==='0','option'),
-   trust:()=>answer(id,false,'trust'),finish,reveal:()=>ending(true),souvenir:poster,
-   reset:requestReset,cancelReset:()=>back?.(),restart:()=>{st=freshState();save();document.body.classList.remove('rewritten');found.clear();progress();launch()}
+   goto:()=>jump(id,false),finish,
+   tower:()=>{hideLayer();go(2,null);entered.add('spring');say(L('拖曳畫面，查看影像塔上的記憶碎片',"Drag to see the fragments on the image tower"))},
+   reset:requestReset,cancelReset:()=>back?.(),restart:()=>{st=freshState();save();found.clear();progress();launch()}
   }
   actions[verb]?.()
  }
@@ -2134,9 +3129,7 @@ function stamp(id,altered=false){
   }
  },true)
  addEventListener('resize',()=>{refresh=true})
- window.trial={tick,sync,arrive,busy:()=>modal.open}
- document.body.classList.toggle('rewritten',st.phase!=='first')
-
+ window.trial={tick,sync,busy:()=>modal.open}
  $('readLog').innerHTML=L('任務冊',"Journal")
  sync();intro()
 })()
