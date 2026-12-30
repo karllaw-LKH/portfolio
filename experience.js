@@ -1,5 +1,5 @@
 import {renderNavigationPanel} from './app.js?v=20261211-wipe';
-import './image-reveal.js?v=20261211-wipe';
+import './image-reveal.js?v=echo2';
 const header=document.querySelector('#siteHeader'),toggle=header.querySelector('.nav__toggle'),menu=header.querySelector('.nav__links');
 const panel=document.querySelector('#navigationPanel'),close=document.querySelector('#closeNavigation');
 const mobile=matchMedia('(max-width:1100px)'),reduced=matchMedia('(prefers-reduced-motion:reduce)');

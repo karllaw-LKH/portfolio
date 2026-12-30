@@ -2,7 +2,7 @@
 (() => {
   'use strict'
   const embedded = document.getElementById('zunyi-mp4')
-  const source = embedded ? null : new URL('zunyi-echo.mp4', document.currentScript.src)
+  const source = embedded ? null : new URL('zunyi-echo.mp4?v=echo2', document.currentScript.src)
   let active = false
 
   function present(enter, english = false) {
@@ -31,7 +31,6 @@
     film.setAttribute('aria-label', screen.getAttribute('aria-label'))
     skip.textContent = label('略過影片　▸', 'Skip film  ▸')
     replay.textContent = label('播放影片　▸', 'Play film  ▸')
-    document.body.append(screen)
     let objectURL, done = false
     function finish(advance) {
       if (done) return
@@ -62,7 +61,6 @@
     screen.oncancel = e => { e.preventDefault(); leave() }
     window.addEventListener('pagehide', leave)
     try {
-      screen.showModal()
       if (embedded) {
         const bytes = atob(embedded.textContent)
         const data = new Uint8Array(bytes.length)
@@ -70,6 +68,8 @@
         objectURL = URL.createObjectURL(new Blob([data], {type:'video/mp4'}))
       }
       film.src = objectURL || source.href
+      document.body.append(screen)
+      screen.showModal()
       play()
     } catch { advance() }
   }

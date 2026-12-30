@@ -24,6 +24,8 @@ const observer=supported?new IntersectionObserver(entries=>{
   for(const entry of entries){const state=states.get(entry.target);if(!state)continue;state.entered=entry.isIntersecting;if(entry.isIntersecting)start(entry.target);}
 },{threshold:0,rootMargin:'0px 0px -24px 0px'}):null;
 function register(img){
+  // The attribute observer also sees source changes on video and script elements.
+  if(!(img instanceof HTMLImageElement))return;
   const key=source(img);if(!key.replace('|',''))return;
   let state=states.get(img);if(state?.source===key)return;
   if(!state){
