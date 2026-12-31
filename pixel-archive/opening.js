@@ -3,6 +3,7 @@
   'use strict'
   const embedded = document.getElementById('zunyi-mp4')
   const source = embedded ? null : new URL('zunyi-echo.mp4?v=echo2', document.currentScript.src)
+  const phone = matchMedia('(max-width: 767px), (pointer: coarse) and (max-height: 540px) and (max-width: 1024px)')
   let active = false
 
   function present(enter, english = false) {
@@ -67,7 +68,8 @@
         for (let i = 0; i < bytes.length; i++) data[i] = bytes.charCodeAt(i)
         objectURL = URL.createObjectURL(new Blob([data], {type:'video/mp4'}))
       }
-      film.src = objectURL || source.href
+      // Choose only on entry. Rotating the device should not restart the film.
+      film.src = objectURL || (phone.matches ? new URL('zunyi-portrait.mp4', source).href : source.href)
       document.body.append(screen)
       screen.showModal()
       play()
